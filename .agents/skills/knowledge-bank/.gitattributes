@@ -1,0 +1,6 @@
+# Keep LF endings on scripts so they run on macOS/Linux and in CI.
+*.sh   text eol=lf
+*.mjs  text eol=lf
+*.js   text eol=lf
+# Everything else: normalize to LF in the repo, check out native.
+* text=auto eol=lf
