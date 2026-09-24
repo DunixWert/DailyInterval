@@ -60,7 +60,7 @@ public partial class PillOverlayWindow : Window
     {
         double screenWidth = SystemParameters.PrimaryScreenWidth;
         Left = (screenWidth - Width) / 2;
-        Top = 16;
+        Top = 14;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -80,9 +80,9 @@ public partial class PillOverlayWindow : Window
     {
         var slideAnimation = new DoubleAnimation
         {
-            From = -80,
+            From = -65,
             To = 0,
-            Duration = TimeSpan.FromMilliseconds(450),
+            Duration = TimeSpan.FromMilliseconds(400),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
 
@@ -90,7 +90,7 @@ public partial class PillOverlayWindow : Window
         {
             From = 0.0,
             To = 1.0,
-            Duration = TimeSpan.FromMilliseconds(400)
+            Duration = TimeSpan.FromMilliseconds(350)
         };
 
         ContainerTranslate.BeginAnimation(TranslateTransform.YProperty, slideAnimation);
@@ -132,8 +132,8 @@ public partial class PillOverlayWindow : Window
         var slideOut = new DoubleAnimation
         {
             From = 0,
-            To = -90,
-            Duration = TimeSpan.FromMilliseconds(380),
+            To = -70,
+            Duration = TimeSpan.FromMilliseconds(350),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
 
@@ -141,7 +141,7 @@ public partial class PillOverlayWindow : Window
         {
             From = 1.0,
             To = 0.0,
-            Duration = TimeSpan.FromMilliseconds(340)
+            Duration = TimeSpan.FromMilliseconds(300)
         };
 
         slideOut.Completed += (s, e) =>
@@ -163,10 +163,10 @@ public partial class PillOverlayWindow : Window
 
     private void UpdateProgressArc(double fraction)
     {
-        // 42x42 bounding box, center at (21, 21), radius 18
-        double cx = 21;
-        double cy = 21;
-        double r = 18;
+        // 28x28 bounding box, center at (14, 14), radius 12
+        double cx = 14;
+        double cy = 14;
+        double r = 12;
 
         if (fraction <= 0.001)
         {
@@ -176,7 +176,6 @@ public partial class PillOverlayWindow : Window
 
         if (fraction >= 0.999)
         {
-            // Full circle
             var fullGeom = new StreamGeometry();
             using (var ctx = fullGeom.Open())
             {

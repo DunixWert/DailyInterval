@@ -43,8 +43,8 @@ public class TrayIconManager : IDisposable
 
         _notifyIcon = new NotifyIcon
         {
-            Icon = GenerateTrayIcon(),
-            Text = "DailyInterval - Eye Strain Reducer",
+            Icon = GenerateMinimalTrayIcon(),
+            Text = "DailyInterval",
             ContextMenuStrip = contextMenu,
             Visible = true
         };
@@ -62,7 +62,7 @@ public class TrayIconManager : IDisposable
             : $"{remaining.Seconds}s";
 
         _statusMenuItem.Text = $"Next break in {formatted}";
-        string tip = $"DailyInterval: {formatted} until break";
+        string tip = $"DailyInterval • {formatted} left";
         if (tip.Length < 64)
         {
             _notifyIcon.Text = tip;
@@ -83,33 +83,41 @@ public class TrayIconManager : IDisposable
                 _resumeMenuItem.Visible = true;
                 _pauseSubMenu.Visible = false;
                 string pauseText = _intervalManager.PauseUntil.HasValue
-                    ? $"Paused (until {_intervalManager.PauseUntil.Value:HH:mm})"
+                    ? $"Paused ({_intervalManager.PauseUntil.Value:HH:mm})"
                     : "Paused";
                 _statusMenuItem.Text = pauseText;
                 _notifyIcon.Text = $"DailyInterval - {pauseText}";
                 break;
             case IntervalState.OnBreak:
                 _statusMenuItem.Text = "On Eye Break (20s)";
-                _notifyIcon.Text = "DailyInterval - Eye Break in progress";
+                _notifyIcon.Text = "DailyInterval - Eye Break";
                 break;
         }
     }
 
-    private static Icon GenerateTrayIcon()
+    private static Icon GenerateMinimalTrayIcon()
     {
+        // 32x32 clean Windows 11 minimalist glyph
         using var bmp = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bmp))
         {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.Clear(Color.Transparent);
 
-            // Sleek outer circle ring in vibrant cyan (#38BDF8)
-            using var ringPen = new Pen(Color.FromArgb(56, 189, 248), 3.5f);
-            g.DrawEllipse(ringPen, 3, 3, 25, 25);
+            // Refined minimalist dual-arc iris / timer ring in crisp off-white
+            using var ringPen = new Pen(Color.FromArgb(235, 240, 248), 2.2f)
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round
+            };
 
-            // Inner eye/iris accent in soft white (#F8FAFC)
-            using var eyeBrush = new SolidBrush(Color.FromArgb(248, 250, 252));
-            g.FillEllipse(eyeBrush, 12, 12, 8, 8);
+            // Subtle 300-degree arc representing interval progress
+            g.DrawArc(ringPen, 5.0f, 5.0f, 22.0f, 22.0f, -60, 300);
+
+            // Minimalist center focus pip (delicate cyan accent)
+            using var centerBrush = new SolidBrush(Color.FromArgb(56, 189, 248));
+            g.FillEllipse(centerBrush, 13.0f, 13.0f, 6.0f, 6.0f);
         }
 
         IntPtr hIcon = bmp.GetHicon();
