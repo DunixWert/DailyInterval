@@ -13,20 +13,20 @@ The brief countdown rest period (defaulting to 20 seconds) prompting the user to
 _Avoid_: Pause, rest period, timeout
 
 **Pill Overlay**:
-The minimal, floating, rounded top-of-screen banner that slides down smoothly to display the break countdown, animated ring progress, and discreet actions.
+The minimal, floating, rounded top-of-screen banner that slides down smoothly to display the break countdown, animated circular progress ring, and a discreet skip button.
 _Avoid_: Toast, popup, alert, dialog
 
 **Sail Away**:
-The fluid exit transition where the pill overlay animates smoothly back up off the screen upon break completion or dismissal.
+The fluid exit transition where the pill overlay animates smoothly back up off the screen upon break completion or skip.
 _Avoid_: Close, hide, dismiss animation
 
 **Chime**:
 The gentle, satisfying sound cue played when a break initiates and finishes.
 _Avoid_: Ringtone, alert sound, beep, notification audio
 
-**Snooze**:
-A temporary deferral of the break for a preset duration (e.g. 5 minutes) when the user cannot interrupt their current screen activity.
-_Avoid_: Delay, postpone, reschedule
+**Skip**:
+A compact, discreet action on the pill overlay to prematurely conclude the current break and resume the active work interval.
+_Avoid_: Dismiss, cancel, snooze, postpone
 
 **Idle Detection**:
 Monitoring mouse and keyboard inactivity so intervals do not tick down when the user is already away from the desk.
