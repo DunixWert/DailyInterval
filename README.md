@@ -1,58 +1,65 @@
 # DailyInterval 👁️
 
-A sleek, lightweight, native Windows tray application designed to eliminate digital eye strain and physical fatigue through dual-cadence rest intervals:
+A sleek, lightweight ecosystem designed to eliminate digital eye strain and physical fatigue through dual-cadence rest intervals:
 
 - **Micro Eye Break (20-20-20 rule)**: Every 20 minutes, take a 20-second break and look 20 feet away.
-- **Long Movement Break**: Every hour, step away from the computer for 5 minutes with a compact, satisfying stretch checklist.
+- **Long Movement Break**: Every hour, step away from the screen for 5 minutes with a compact, satisfying stretch checklist.
 
 ---
 
-## ✨ Features
+## 💻 Native Windows App (`src/DailyInterval`)
 
-- **Dual-Tier Rest Intervals**:
-  - **20s Eye Break**: Ultra-minimal 270x54px obsidian capsule (`Rest eyes • 20ft away`).
-  - **5m Stretch Break**: Refined card with a live countdown and 2–4 customizable stretch items/notes.
-- **Satisfying Checkmark Audio Feedback**: Checking off a stretch item triggers a crisp, high-frequency tactile pop with smooth strikethrough animation.
-- **Soothing Organic Chimes**: Pure harmonic sine bell tones synthesized programmatically in memory with smooth attack envelopes. Zero external audio file dependencies.
+### Features
+- **Floating Obsidian Pill**: Drops down smoothly at the top of your screen with an obsidian glass look, animated countdown ring, and clean modern typography.
 - **Non-Activating Window**: Uses Win32 `WS_EX_NOACTIVATE` so the pill overlay **never steals keyboard focus** or interrupts typing, gaming, or coding.
 - **Fluid "Sail Away" Transition**: Smoothly glides off-screen when the break completes or when the small **Skip** button (`✕`) is clicked.
+- **Zero-Dependency Harmonic Chime**: Directly synthesizes gentle, harmonic bell chords in memory for start and resolution.
 - **Smart Idle Detection**: Checks Windows user activity (`GetLastInputInfo`). Pauses countdowns if you step away for 5+ minutes so breaks aren't triggered right when you sit down.
-- **System Tray Integration**:
-  - Live tooltip showing time remaining until your next eye or stretch break.
-  - Quick actions: *"👁 Take Eye Break (20s)"* and *"🧘 Take Stretch Break (5m)"*.
-  - Flexible pause durations (30 min, 1 hr, 2 hrs, until restart).
-  - Clean Settings dialog and optional auto-start on Windows boot.
+- **System Tray Integration**: Live tooltip countdown, quick action triggers, flexible pause options, and settings.
 
----
-
-## 🚀 Running the App
-
-### Requirements
-- Windows 10 / 11
-- .NET 8.0 Runtime or SDK
-
-### Run from Source
+### Run Desktop App
 ```bash
 dotnet run --project src/DailyInterval
 ```
 
-### Build Release Executable
+### Build Desktop Release
 ```bash
 dotnet publish src/DailyInterval -c Release -r win-x64 --self-contained false -o publish
 ```
 
----
-
-## 🧪 Testing
-
-Automated test suite covering state transitions and dual break tiers:
+### Desktop Tests
 ```bash
 dotnet test
 ```
 
 ---
 
+## 📱 Mobile Companion App (`mobile/`)
+
+Built with **React Native** and **Expo** for iOS, Android, and Web.
+
+### Features
+- **Dynamic Top Capsule**: Mobile pill displaying active countdowns and break status.
+- **Interactive Stretch Checklist**: Clean stretch and quick-note prompts with **tactile haptic feedback** (`expo-haptics`) and satisfying strike-through animations on check.
+- **Dual Break Cadence**: Tracks both 20-min eye breaks and 1-hour mobility breaks on your phone.
+- **Daily Rest Stats & Streaks**: Keeps track of daily completed breaks and accumulated rest time.
+- **Quick Action Triggers**: Instant buttons to trigger an eye break or stretch break.
+
+### Run Mobile App
+```bash
+cd mobile
+npx expo start
+```
+Scan the QR code with **Expo Go** on your physical phone (iOS / Android), or press:
+- `a` to run on Android emulator
+- `i` to run on iOS simulator (macOS)
+- `w` to run directly in your web browser
+
+---
+
 ## 🏛️ Architecture & Domain Language
 
-- [CONTEXT.md](./CONTEXT.md) — Ubiquitous language dictionary (Interval, Micro Break, Long Break, Break Checklist, Sail Away, Skip, Idle Detection).
-- [docs/adr/0001-dotnet8-wpf-architecture.md](./docs/adr/0001-dotnet8-wpf-architecture.md) — Technical rationale for .NET 8 WPF architecture.
+- [CONTEXT-MAP.md](./CONTEXT-MAP.md) — System-wide context map connecting Desktop and Mobile.
+- [CONTEXT.md](./CONTEXT.md) — Desktop ubiquitous language dictionary.
+- [mobile/CONTEXT.md](./mobile/CONTEXT.md) — Mobile ubiquitous language dictionary.
+- [docs/adr/0001-dotnet8-wpf-architecture.md](./docs/adr/0001-dotnet8-wpf-architecture.md) — Technical rationale for .NET 8 WPF desktop architecture.
