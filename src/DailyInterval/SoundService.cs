@@ -9,6 +9,7 @@ public static class SoundService
 {
     private static byte[]? _startChimeWav;
     private static byte[]? _endChimeWav;
+    private static byte[]? _checkmarkWav;
     private static readonly object LockObj = new();
 
     public static void PlayBreakStart()
@@ -53,31 +54,79 @@ public static class SoundService
         });
     }
 
+    public static void PlayCheckmark()
+    {
+        Task.Run(() =>
+        {
+            try
+            {
+                EnsureWavsGenerated();
+                if (_checkmarkWav != null)
+                {
+                    using var stream = new MemoryStream(_checkmarkWav);
+                    using var player = new SoundPlayer(stream);
+                    player.Play();
+                }
+            }
+            catch
+            {
+                // Silently handle audio playback errors
+            }
+        });
+    }
+
     private static void EnsureWavsGenerated()
     {
-        if (_startChimeWav != null && _endChimeWav != null) return;
+        if (_startChimeWav != null && _endChimeWav != null && _checkmarkWav != null) return;
 
         lock (LockObj)
         {
-            if (_startChimeWav != null && _endChimeWav != null) return;
+            if (_startChimeWav == null || _endChimeWav == null)
+            {
+                // Warm, calming Tibetan singing bowl / soft marimba tones
+                _startChimeWav = GenerateWarmChimeWav(
+                    notes: new[] { 659.25, 987.77 },
+                    offsets: new[] { 0.0, 0.14 },
+                    durationSec: 1.5,
+                    volume: 0.32
+                );
 
-            // Warm, calming Tibetan singing bowl / soft marimba tones
-            // Start: Soothing rising interval (E5 659.25Hz -> B5 987.77Hz) with ultra-smooth attack
-            _startChimeWav = GenerateWarmChimeWav(
-                notes: new[] { 659.25, 987.77 },
-                offsets: new[] { 0.0, 0.14 },
-                durationSec: 1.5,
-                volume: 0.32
-            );
+                _endChimeWav = GenerateWarmChimeWav(
+                    notes: new[] { 987.77, 659.25 },
+                    offsets: new[] { 0.0, 0.15 },
+                    durationSec: 1.6,
+                    volume: 0.30
+                );
+            }
 
-            // End: Peaceful harmonic resolution (B5 987.77Hz -> E5 659.25Hz)
-            _endChimeWav = GenerateWarmChimeWav(
-                notes: new[] { 987.77, 659.25 },
-                offsets: new[] { 0.0, 0.15 },
-                durationSec: 1.6,
-                volume: 0.30
-            );
+            if (_checkmarkWav == null)
+            {
+                // Subtle tactile click/pop for checklist item completion (warm glass tick)
+                _checkmarkWav = GenerateCheckmarkPopWav(1320.0, 0.07, 0.28);
+            }
         }
+    }
+
+    private static byte[] GenerateCheckmarkPopWav(double frequency, double durationSec, double volume)
+    {
+        const int sampleRate = 44100;
+        int totalSamples = (int)(sampleRate * durationSec);
+        var buffer = new float[totalSamples];
+
+        for (int i = 0; i < totalSamples; i++)
+        {
+            double t = (double)i / sampleRate;
+            double attack = t < 0.005 ? t / 0.005 : 1.0;
+            double decay = Math.Exp(-55.0 * t);
+            double envelope = attack * decay;
+
+            // Frequency pitch bend slightly upwards for satisfying "pop"
+            double currentFreq = frequency + (400.0 * (1.0 - t / durationSec));
+            double sample = Math.Sin(2.0 * Math.PI * currentFreq * t) * envelope * volume;
+            buffer[i] = (float)sample;
+        }
+
+        return BufferToWav(buffer, sampleRate);
     }
 
     private static byte[] GenerateWarmChimeWav(double[] notes, double[] offsets, double durationSec, double volume)
@@ -96,14 +145,10 @@ public static class SoundService
             {
                 double t = (double)(i - startIndex) / sampleRate;
 
-                // Silky smooth Hann-style attack (60ms) to eliminate all clicks/pops
                 double attack = t < 0.06 ? 0.5 * (1.0 - Math.Cos(Math.PI * t / 0.06)) : 1.0;
-                
-                // Warm, organic acoustic exponential decay
                 double decay = Math.Exp(-2.4 * t);
                 double envelope = attack * decay;
 
-                // Pure harmonic ratios: warm fundamental + subtle octave + delicate 3rd harmonic
                 double s1 = Math.Sin(2.0 * Math.PI * f0 * t);
                 double s2 = 0.22 * Math.Sin(2.0 * Math.PI * (f0 * 2.0) * t);
                 double s3 = 0.06 * Math.Sin(2.0 * Math.PI * (f0 * 3.0) * t);
@@ -113,7 +158,7 @@ public static class SoundService
             }
         }
 
-        // Peak normalization to guarantee zero distortion
+        // Peak normalization
         float maxVal = 0.0001f;
         for (int i = 0; i < totalSamples; i++)
         {
@@ -122,8 +167,17 @@ public static class SoundService
         }
 
         float scale = maxVal > 0.85f ? 0.85f / maxVal : 1.0f;
+        for (int i = 0; i < totalSamples; i++)
+        {
+            buffer[i] *= scale;
+        }
 
-        // Build 16-bit PCM WAV
+        return BufferToWav(buffer, sampleRate);
+    }
+
+    private static byte[] BufferToWav(float[] buffer, int sampleRate)
+    {
+        int totalSamples = buffer.Length;
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms);
 
@@ -148,7 +202,7 @@ public static class SoundService
 
         for (int i = 0; i < totalSamples; i++)
         {
-            float s = Math.Clamp(buffer[i] * scale, -1.0f, 1.0f);
+            float s = Math.Clamp(buffer[i], -1.0f, 1.0f);
             short pcm = (short)(s * 32767);
             writer.Write(pcm);
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Microsoft.Win32;
@@ -7,8 +8,23 @@ namespace DailyInterval;
 
 public class AppSettings
 {
+    // Micro Break (20-20-20 eye rest)
     public int IntervalMinutes { get; set; } = 20;
     public int BreakSeconds { get; set; } = 20;
+
+    // Long Break (Hourly movement / stretch)
+    public bool LongBreakEnabled { get; set; } = true;
+    public int LongIntervalMinutes { get; set; } = 60;
+    public int LongBreakMinutes { get; set; } = 5;
+
+    // Small break checklist / stretch prompts
+    public List<string> ChecklistItems { get; set; } = new()
+    {
+        "Stand up & stretch",
+        "Hydrate / drink water",
+        "Relax shoulders & breathe"
+    };
+
     public bool IdleDetectionEnabled { get; set; } = true;
     public int IdleThresholdMinutes { get; set; } = 5;
     public bool SoundEnabled { get; set; } = true;
@@ -31,13 +47,22 @@ public class AppSettings
                 var settings = JsonSerializer.Deserialize<AppSettings>(json);
                 if (settings != null)
                 {
+                    if (settings.ChecklistItems == null || settings.ChecklistItems.Count == 0)
+                    {
+                        settings.ChecklistItems = new List<string>
+                        {
+                            "Stand up & stretch",
+                            "Hydrate / drink water",
+                            "Relax shoulders & breathe"
+                        };
+                    }
                     return settings;
                 }
             }
         }
         catch
         {
-            // Fallback to defaults on corrupt settings
+            // Fallback on corrupt settings
         }
 
         var defaultSettings = new AppSettings();

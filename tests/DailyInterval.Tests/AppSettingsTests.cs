@@ -13,6 +13,10 @@ public class AppSettingsTests
 
         Assert.Equal(20, settings.IntervalMinutes);
         Assert.Equal(20, settings.BreakSeconds);
+        Assert.True(settings.LongBreakEnabled);
+        Assert.Equal(60, settings.LongIntervalMinutes);
+        Assert.Equal(5, settings.LongBreakMinutes);
+        Assert.NotEmpty(settings.ChecklistItems);
         Assert.True(settings.IdleDetectionEnabled);
         Assert.Equal(5, settings.IdleThresholdMinutes);
         Assert.True(settings.SoundEnabled);
@@ -26,6 +30,10 @@ public class AppSettingsTests
         {
             IntervalMinutes = 25,
             BreakSeconds = 30,
+            LongBreakEnabled = true,
+            LongIntervalMinutes = 45,
+            LongBreakMinutes = 7,
+            ChecklistItems = new() { "Stretch legs", "Drink water" },
             IdleDetectionEnabled = false,
             IdleThresholdMinutes = 10,
             SoundEnabled = false,
@@ -38,6 +46,10 @@ public class AppSettingsTests
         Assert.NotNull(restored);
         Assert.Equal(25, restored.IntervalMinutes);
         Assert.Equal(30, restored.BreakSeconds);
+        Assert.True(restored.LongBreakEnabled);
+        Assert.Equal(45, restored.LongIntervalMinutes);
+        Assert.Equal(7, restored.LongBreakMinutes);
+        Assert.Equal(2, restored.ChecklistItems.Count);
         Assert.False(restored.IdleDetectionEnabled);
         Assert.Equal(10, restored.IdleThresholdMinutes);
         Assert.False(restored.SoundEnabled);

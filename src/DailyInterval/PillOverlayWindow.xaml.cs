@@ -1,4 +1,5 @@
 using System;
+using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -9,6 +10,12 @@ using WpfPoint = System.Windows.Point;
 using WpfSize = System.Windows.Size;
 
 namespace DailyInterval;
+
+public class ChecklistViewModelItem
+{
+    public string Text { get; set; } = "";
+    public bool IsChecked { get; set; }
+}
 
 public partial class PillOverlayWindow : Window
 {
@@ -24,18 +31,43 @@ public partial class PillOverlayWindow : Window
 
     private readonly IntervalManager _intervalManager;
     private readonly AppSettings _settings;
+    private readonly BreakType _breakType;
     private readonly DispatcherTimer _countdownTimer;
+    private readonly int _totalSeconds;
     private int _remainingSeconds;
     private bool _isClosing;
 
-    public PillOverlayWindow(IntervalManager intervalManager, AppSettings settings)
+    public PillOverlayWindow(IntervalManager intervalManager, AppSettings settings, BreakType breakType)
     {
         InitializeComponent();
         _intervalManager = intervalManager;
         _settings = settings;
+        _breakType = breakType;
 
-        _remainingSeconds = _settings.BreakSeconds;
-        CountdownLabel.Text = _remainingSeconds.ToString();
+        if (_breakType == BreakType.MicroEyeBreak)
+        {
+            _totalSeconds = _settings.BreakSeconds;
+            RunTitle.Text = "Rest eyes";
+            RunSubtitle.Text = "20ft away";
+            ChecklistContainer.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            _totalSeconds = _settings.LongBreakMinutes * 60;
+            RunTitle.Text = "Move & stretch";
+            RunSubtitle.Text = "Step away";
+            ChecklistContainer.Visibility = Visibility.Visible;
+
+            var items = new ObservableCollection<ChecklistViewModelItem>();
+            foreach (var itemText in _settings.ChecklistItems)
+            {
+                items.Add(new ChecklistViewModelItem { Text = itemText, IsChecked = false });
+            }
+            ChecklistItemsView.ItemsSource = items;
+        }
+
+        _remainingSeconds = _totalSeconds;
+        UpdateCountdownLabel();
 
         _countdownTimer = new DispatcherTimer
         {
@@ -65,6 +97,7 @@ public partial class PillOverlayWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        PositionAtTopCenter();
         UpdateProgressArc(1.0);
         AnimateEntrance();
 
@@ -80,7 +113,7 @@ public partial class PillOverlayWindow : Window
     {
         var slideAnimation = new DoubleAnimation
         {
-            From = -65,
+            From = -80,
             To = 0,
             Duration = TimeSpan.FromMilliseconds(400),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
@@ -100,15 +133,39 @@ public partial class PillOverlayWindow : Window
     private void OnCountdownTick(object? sender, EventArgs e)
     {
         _remainingSeconds--;
-        CountdownLabel.Text = Math.Max(0, _remainingSeconds).ToString();
+        UpdateCountdownLabel();
 
-        double fraction = (double)_remainingSeconds / _settings.BreakSeconds;
+        double fraction = (double)_remainingSeconds / _totalSeconds;
         UpdateProgressArc(Math.Max(0.0, fraction));
 
         if (_remainingSeconds <= 0)
         {
             _countdownTimer.Stop();
             SailAway(completedNaturally: true);
+        }
+    }
+
+    private void UpdateCountdownLabel()
+    {
+        int sec = Math.Max(0, _remainingSeconds);
+        if (_breakType == BreakType.LongMovementBreak && sec >= 60)
+        {
+            int mins = (int)Math.Ceiling(sec / 60.0);
+            CountdownLabel.Text = $"{mins}m";
+            CountdownLabel.FontSize = 9.5;
+        }
+        else
+        {
+            CountdownLabel.Text = sec.ToString();
+            CountdownLabel.FontSize = 10.5;
+        }
+    }
+
+    private void OnCheckItemClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.CheckBox cb && cb.IsChecked == true && _settings.SoundEnabled)
+        {
+            SoundService.PlayCheckmark();
         }
     }
 
@@ -132,7 +189,7 @@ public partial class PillOverlayWindow : Window
         var slideOut = new DoubleAnimation
         {
             From = 0,
-            To = -70,
+            To = -90,
             Duration = TimeSpan.FromMilliseconds(350),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
@@ -163,7 +220,6 @@ public partial class PillOverlayWindow : Window
 
     private void UpdateProgressArc(double fraction)
     {
-        // 28x28 bounding box, center at (14, 14), radius 12
         double cx = 14;
         double cy = 14;
         double r = 12;

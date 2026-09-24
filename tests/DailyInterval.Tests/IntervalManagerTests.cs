@@ -13,22 +13,40 @@ public class IntervalManagerTests
         var manager = new IntervalManager(settings);
 
         Assert.Equal(IntervalState.Working, manager.State);
-        Assert.Equal(TimeSpan.FromMinutes(20), manager.TimeRemaining);
+        Assert.Equal(TimeSpan.FromMinutes(20), manager.MicroTimeRemaining);
+        Assert.Equal(TimeSpan.FromMinutes(60), manager.LongTimeRemaining);
     }
 
     [Fact]
-    public void IntervalManager_TriggerBreakNow_TransitionsToOnBreak()
+    public void IntervalManager_TriggerMicroBreak_TransitionsToOnBreak()
     {
         var settings = new AppSettings { IntervalMinutes = 20, BreakSeconds = 20 };
         var manager = new IntervalManager(settings);
-        bool breakStartedEventFired = false;
-        manager.BreakStarted += () => breakStartedEventFired = true;
+        BreakType? triggeredType = null;
+        manager.BreakStarted += type => triggeredType = type;
 
-        manager.TriggerBreakNow();
+        manager.TriggerBreakNow(BreakType.MicroEyeBreak);
 
         Assert.Equal(IntervalState.OnBreak, manager.State);
-        Assert.Equal(TimeSpan.FromSeconds(20), manager.TimeRemaining);
-        Assert.True(breakStartedEventFired);
+        Assert.Equal(BreakType.MicroEyeBreak, manager.ActiveBreakType);
+        Assert.Equal(TimeSpan.FromSeconds(20), manager.BreakTimeRemaining);
+        Assert.Equal(BreakType.MicroEyeBreak, triggeredType);
+    }
+
+    [Fact]
+    public void IntervalManager_TriggerLongBreak_TransitionsToOnBreakWith5Mins()
+    {
+        var settings = new AppSettings { LongIntervalMinutes = 60, LongBreakMinutes = 5 };
+        var manager = new IntervalManager(settings);
+        BreakType? triggeredType = null;
+        manager.BreakStarted += type => triggeredType = type;
+
+        manager.TriggerBreakNow(BreakType.LongMovementBreak);
+
+        Assert.Equal(IntervalState.OnBreak, manager.State);
+        Assert.Equal(BreakType.LongMovementBreak, manager.ActiveBreakType);
+        Assert.Equal(TimeSpan.FromMinutes(5), manager.BreakTimeRemaining);
+        Assert.Equal(BreakType.LongMovementBreak, triggeredType);
     }
 
     [Fact]
@@ -39,27 +57,28 @@ public class IntervalManagerTests
         bool breakEndedEventFired = false;
         manager.BreakEnded += () => breakEndedEventFired = true;
 
-        manager.TriggerBreakNow();
+        manager.TriggerBreakNow(BreakType.MicroEyeBreak);
         Assert.Equal(IntervalState.OnBreak, manager.State);
 
         manager.SkipBreak();
 
         Assert.Equal(IntervalState.Working, manager.State);
-        Assert.Equal(TimeSpan.FromMinutes(20), manager.TimeRemaining);
+        Assert.Equal(TimeSpan.FromMinutes(20), manager.MicroTimeRemaining);
         Assert.True(breakEndedEventFired);
     }
 
     [Fact]
-    public void IntervalManager_CompleteBreak_ResetsToWorking()
+    public void IntervalManager_CompleteLongBreak_ResetsBothIntervals()
     {
-        var settings = new AppSettings { IntervalMinutes = 20, BreakSeconds = 20 };
+        var settings = new AppSettings { IntervalMinutes = 20, LongIntervalMinutes = 60 };
         var manager = new IntervalManager(settings);
 
-        manager.TriggerBreakNow();
+        manager.TriggerBreakNow(BreakType.LongMovementBreak);
         manager.CompleteBreak();
 
         Assert.Equal(IntervalState.Working, manager.State);
-        Assert.Equal(TimeSpan.FromMinutes(20), manager.TimeRemaining);
+        Assert.Equal(TimeSpan.FromMinutes(20), manager.MicroTimeRemaining);
+        Assert.Equal(TimeSpan.FromMinutes(60), manager.LongTimeRemaining);
     }
 
     [Fact]

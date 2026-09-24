@@ -10,24 +10,34 @@ public enum IntervalState
     Paused
 }
 
+public enum BreakType
+{
+    MicroEyeBreak,
+    LongMovementBreak
+}
+
 public class IntervalManager
 {
     private readonly DispatcherTimer _timer;
     private readonly AppSettings _settings;
 
     public IntervalState State { get; private set; } = IntervalState.Working;
-    public TimeSpan TimeRemaining { get; private set; }
+    public BreakType ActiveBreakType { get; private set; } = BreakType.MicroEyeBreak;
+    public TimeSpan MicroTimeRemaining { get; private set; }
+    public TimeSpan LongTimeRemaining { get; private set; }
+    public TimeSpan BreakTimeRemaining { get; private set; }
     public DateTime? PauseUntil { get; private set; }
 
-    public event Action<TimeSpan>? Tick;
-    public event Action? BreakStarted;
+    public event Action<TimeSpan, BreakType>? Tick;
+    public event Action<BreakType>? BreakStarted;
     public event Action? BreakEnded;
     public event Action<IntervalState>? StateChanged;
 
     public IntervalManager(AppSettings settings)
     {
         _settings = settings;
-        TimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+        MicroTimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+        LongTimeRemaining = TimeSpan.FromMinutes(_settings.LongIntervalMinutes);
 
         _timer = new DispatcherTimer
         {
@@ -37,13 +47,17 @@ public class IntervalManager
         _timer.Start();
     }
 
-    public void TriggerBreakNow()
+    public void TriggerBreakNow(BreakType type = BreakType.MicroEyeBreak)
     {
         if (State == IntervalState.OnBreak) return;
 
+        ActiveBreakType = type;
+        BreakTimeRemaining = type == BreakType.MicroEyeBreak
+            ? TimeSpan.FromSeconds(_settings.BreakSeconds)
+            : TimeSpan.FromMinutes(_settings.LongBreakMinutes);
+
         SetState(IntervalState.OnBreak);
-        TimeRemaining = TimeSpan.FromSeconds(_settings.BreakSeconds);
-        BreakStarted?.Invoke();
+        BreakStarted?.Invoke(ActiveBreakType);
     }
 
     public void SkipBreak()
@@ -52,7 +66,7 @@ public class IntervalManager
 
         BreakEnded?.Invoke();
         SetState(IntervalState.Working);
-        TimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+        ResetAfterBreak(ActiveBreakType);
     }
 
     public void CompleteBreak()
@@ -61,7 +75,20 @@ public class IntervalManager
 
         BreakEnded?.Invoke();
         SetState(IntervalState.Working);
-        TimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+        ResetAfterBreak(ActiveBreakType);
+    }
+
+    private void ResetAfterBreak(BreakType completedBreak)
+    {
+        if (completedBreak == BreakType.LongMovementBreak)
+        {
+            LongTimeRemaining = TimeSpan.FromMinutes(_settings.LongIntervalMinutes);
+            MicroTimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+        }
+        else
+        {
+            MicroTimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+        }
     }
 
     public void Pause(TimeSpan? duration = null)
@@ -74,12 +101,13 @@ public class IntervalManager
     {
         PauseUntil = null;
         SetState(IntervalState.Working);
-        TimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+        MicroTimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
     }
 
-    public void ResetInterval()
+    public void ResetIntervals()
     {
-        TimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+        MicroTimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+        LongTimeRemaining = TimeSpan.FromMinutes(_settings.LongIntervalMinutes);
         if (State != IntervalState.Paused)
         {
             SetState(IntervalState.Working);
@@ -108,25 +136,42 @@ public class IntervalManager
 
         if (State == IntervalState.Working)
         {
-            // Check idle detection
             if (_settings.IdleDetectionEnabled)
             {
                 var idleTime = IdleDetector.GetIdleTime();
                 if (idleTime.TotalMinutes >= _settings.IdleThresholdMinutes)
                 {
-                    // User has stepped away: pause countdown so they aren't greeted with a break right when returning
+                    return; // User is idle away from keyboard
+                }
+            }
+
+            // Decrement long interval first if enabled
+            if (_settings.LongBreakEnabled)
+            {
+                LongTimeRemaining = LongTimeRemaining.Subtract(TimeSpan.FromSeconds(1));
+                if (LongTimeRemaining <= TimeSpan.Zero)
+                {
+                    TriggerBreakNow(BreakType.LongMovementBreak);
                     return;
                 }
             }
 
-            TimeRemaining = TimeRemaining.Subtract(TimeSpan.FromSeconds(1));
-            if (TimeRemaining <= TimeSpan.Zero)
+            // Decrement micro interval
+            MicroTimeRemaining = MicroTimeRemaining.Subtract(TimeSpan.FromSeconds(1));
+            if (MicroTimeRemaining <= TimeSpan.Zero)
             {
-                TriggerBreakNow();
+                TriggerBreakNow(BreakType.MicroEyeBreak);
+                return;
+            }
+
+            // Emit tick with the nearest upcoming break
+            if (_settings.LongBreakEnabled && LongTimeRemaining < MicroTimeRemaining)
+            {
+                Tick?.Invoke(LongTimeRemaining, BreakType.LongMovementBreak);
             }
             else
             {
-                Tick?.Invoke(TimeRemaining);
+                Tick?.Invoke(MicroTimeRemaining, BreakType.MicroEyeBreak);
             }
         }
     }

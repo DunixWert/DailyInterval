@@ -35,7 +35,7 @@ public partial class App : System.Windows.Application
         _intervalManager.BreakStarted += ShowBreakPill;
     }
 
-    private void ShowBreakPill()
+    private void ShowBreakPill(BreakType breakType)
     {
         Dispatcher.Invoke(() =>
         {
@@ -45,7 +45,7 @@ public partial class App : System.Windows.Application
                 _activePillWindow = null;
             }
 
-            _activePillWindow = new PillOverlayWindow(_intervalManager, _settings);
+            _activePillWindow = new PillOverlayWindow(_intervalManager, _settings, breakType);
             _activePillWindow.Closed += (s, e) => _activePillWindow = null;
             _activePillWindow.Show();
         });
