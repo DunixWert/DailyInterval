@@ -16,6 +16,8 @@ public class AppSettings
     public bool LongBreakEnabled { get; set; } = true;
     public int LongIntervalMinutes { get; set; } = 60;
     public int LongBreakMinutes { get; set; } = 5;
+    public bool LongBreakManualStart { get; set; } = false;
+    public bool LongBreakRequireChecklistCompletion { get; set; } = true;
 
     // Small break checklist / stretch prompts
     public List<string> ChecklistItems { get; set; } = new()

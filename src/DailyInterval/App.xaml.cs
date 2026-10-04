@@ -8,6 +8,7 @@ namespace DailyInterval;
 public partial class App : System.Windows.Application
 {
     private static Mutex? _mutex;
+    private static bool _hasHandle;
     private AppSettings _settings = null!;
     private IntervalManager _intervalManager = null!;
     private TrayIconManager _trayManager = null!;
@@ -17,6 +18,7 @@ public partial class App : System.Windows.Application
     {
         const string mutexName = "DailyInterval_SingleInstance_Mutex";
         _mutex = new Mutex(true, mutexName, out bool createdNew);
+        _hasHandle = createdNew;
 
         if (!createdNew)
         {
@@ -33,6 +35,17 @@ public partial class App : System.Windows.Application
 
         _trayManager.SettingsRequested += OpenSettings;
         _intervalManager.BreakStarted += ShowBreakPill;
+        _intervalManager.BreakEnded += () =>
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (_activePillWindow != null)
+                {
+                    try { _activePillWindow.Close(); } catch { }
+                    _activePillWindow = null;
+                }
+            });
+        };
     }
 
     private void ShowBreakPill(BreakType breakType)
@@ -63,7 +76,10 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _trayManager?.Dispose();
-        _mutex?.ReleaseMutex();
+        if (_hasHandle && _mutex != null)
+        {
+            try { _mutex.ReleaseMutex(); } catch { }
+        }
         _mutex?.Dispose();
         base.OnExit(e);
     }

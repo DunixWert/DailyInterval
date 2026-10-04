@@ -98,4 +98,40 @@ public class IntervalManagerTests
         Assert.Equal(IntervalState.Working, manager.State);
         Assert.Null(manager.PauseUntil);
     }
+
+    [Fact]
+    public void IntervalManager_SnoozeLongBreak_SetsLongTimeRemainingAndTransitionsToWorking()
+    {
+        var settings = new AppSettings { IntervalMinutes = 20, LongIntervalMinutes = 60 };
+        var manager = new IntervalManager(settings);
+        bool breakEndedFired = false;
+        manager.BreakEnded += () => breakEndedFired = true;
+
+        manager.TriggerBreakNow(BreakType.LongMovementBreak);
+        Assert.Equal(IntervalState.OnBreak, manager.State);
+
+        manager.SnoozeBreak(BreakType.LongMovementBreak, TimeSpan.FromMinutes(10));
+
+        Assert.Equal(IntervalState.Working, manager.State);
+        Assert.Equal(TimeSpan.FromMinutes(10), manager.LongTimeRemaining);
+        Assert.True(breakEndedFired);
+    }
+
+    [Fact]
+    public void IntervalManager_SnoozeMicroBreak_SetsMicroTimeRemainingAndTransitionsToWorking()
+    {
+        var settings = new AppSettings { IntervalMinutes = 20, LongIntervalMinutes = 60 };
+        var manager = new IntervalManager(settings);
+        bool breakEndedFired = false;
+        manager.BreakEnded += () => breakEndedFired = true;
+
+        manager.TriggerBreakNow(BreakType.MicroEyeBreak);
+        Assert.Equal(IntervalState.OnBreak, manager.State);
+
+        manager.SnoozeBreak(BreakType.MicroEyeBreak, TimeSpan.FromMinutes(5));
+
+        Assert.Equal(IntervalState.Working, manager.State);
+        Assert.Equal(TimeSpan.FromMinutes(5), manager.MicroTimeRemaining);
+        Assert.True(breakEndedFired);
+    }
 }

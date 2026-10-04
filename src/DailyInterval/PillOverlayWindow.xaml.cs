@@ -1,11 +1,14 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using WpfColor = System.Windows.Media.Color;
 using WpfPoint = System.Windows.Point;
 using WpfSize = System.Windows.Size;
 
@@ -36,6 +39,8 @@ public partial class PillOverlayWindow : Window
     private readonly int _totalSeconds;
     private int _remainingSeconds;
     private bool _isClosing;
+    private bool _isWaitingToStart;
+    private ObservableCollection<ChecklistViewModelItem>? _checklistItems;
 
     public PillOverlayWindow(IntervalManager intervalManager, AppSettings settings, BreakType breakType)
     {
@@ -50,20 +55,34 @@ public partial class PillOverlayWindow : Window
             RunTitle.Text = "Rest eyes";
             RunSubtitle.Text = "20ft away";
             ChecklistContainer.Visibility = Visibility.Collapsed;
+            ActionButtonsContainer.Visibility = Visibility.Collapsed;
         }
         else
         {
             _totalSeconds = _settings.LongBreakMinutes * 60;
             RunTitle.Text = "Move & stretch";
-            RunSubtitle.Text = "Step away";
             ChecklistContainer.Visibility = Visibility.Visible;
+
+            if (_settings.LongBreakManualStart)
+            {
+                _isWaitingToStart = true;
+                RunSubtitle.Text = "Press start";
+                ActionButtonsContainer.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _isWaitingToStart = false;
+                RunSubtitle.Text = "Step away";
+                ActionButtonsContainer.Visibility = Visibility.Collapsed;
+            }
 
             var items = new ObservableCollection<ChecklistViewModelItem>();
             foreach (var itemText in _settings.ChecklistItems)
             {
                 items.Add(new ChecklistViewModelItem { Text = itemText, IsChecked = false });
             }
-            ChecklistItemsView.ItemsSource = items;
+            _checklistItems = items;
+            ChecklistItemsView.ItemsSource = _checklistItems;
         }
 
         _remainingSeconds = _totalSeconds;
@@ -106,7 +125,10 @@ public partial class PillOverlayWindow : Window
             SoundService.PlayBreakStart();
         }
 
-        _countdownTimer.Start();
+        if (!_isWaitingToStart)
+        {
+            _countdownTimer.Start();
+        }
     }
 
     private void AnimateEntrance()
@@ -140,9 +162,33 @@ public partial class PillOverlayWindow : Window
 
         if (_remainingSeconds <= 0)
         {
+            if (_breakType == BreakType.LongMovementBreak &&
+                _settings.LongBreakRequireChecklistCompletion &&
+                !AreAllChecklistItemsCompleted())
+            {
+                _countdownTimer.Stop();
+                _remainingSeconds = 0;
+                UpdateCountdownLabel();
+                UpdateProgressArc(0.0);
+                ShowWaitingForChecklistUI();
+                return;
+            }
+
             _countdownTimer.Stop();
             SailAway(completedNaturally: true);
         }
+    }
+
+    private bool AreAllChecklistItemsCompleted()
+    {
+        if (_checklistItems == null || _checklistItems.Count == 0) return true;
+        return _checklistItems.All(i => i.IsChecked);
+    }
+
+    private void ShowWaitingForChecklistUI()
+    {
+        RunSubtitle.Text = "Complete checklist";
+        RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x38, 0xBD, 0xF8));
     }
 
     private void UpdateCountdownLabel()
@@ -161,11 +207,56 @@ public partial class PillOverlayWindow : Window
         }
     }
 
-    private void OnCheckItemClicked(object sender, RoutedEventArgs e)
+    private async void OnCheckItemClicked(object sender, RoutedEventArgs e)
     {
-        if (sender is System.Windows.Controls.CheckBox cb && cb.IsChecked == true && _settings.SoundEnabled)
+        if (sender is System.Windows.Controls.CheckBox cb)
         {
-            SoundService.PlayCheckmark();
+            if (cb.DataContext is ChecklistViewModelItem item)
+            {
+                item.IsChecked = cb.IsChecked == true;
+            }
+
+            if (cb.IsChecked == true && _settings.SoundEnabled)
+            {
+                SoundService.PlayCheckmark();
+            }
+        }
+
+        if (_breakType == BreakType.LongMovementBreak &&
+            _settings.LongBreakRequireChecklistCompletion)
+        {
+            if (AreAllChecklistItemsCompleted())
+            {
+                BtnSkip.ToolTip = "Finish break";
+                if (_remainingSeconds <= 0 && !_isWaitingToStart && !_isClosing)
+                {
+                    RunSubtitle.Text = "All done!";
+                    RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x34, 0xD3, 0x99));
+                    await Task.Delay(400);
+                    if (!_isClosing && AreAllChecklistItemsCompleted())
+                    {
+                        SailAway(completedNaturally: true);
+                    }
+                }
+                else if (_remainingSeconds > 0)
+                {
+                    RunSubtitle.Text = "All done • Resting";
+                    RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x94, 0xA3, 0xB8));
+                }
+            }
+            else
+            {
+                BtnSkip.ToolTip = "Skip break";
+                if (_remainingSeconds <= 0)
+                {
+                    ShowWaitingForChecklistUI();
+                }
+                else
+                {
+                    RunSubtitle.Text = "Step away";
+                    RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x94, 0xA3, 0xB8));
+                }
+            }
         }
     }
 
@@ -173,7 +264,84 @@ public partial class PillOverlayWindow : Window
     {
         if (_isClosing) return;
         _countdownTimer.Stop();
-        SailAway(completedNaturally: false);
+        bool completed = _breakType == BreakType.LongMovementBreak && AreAllChecklistItemsCompleted();
+        SailAway(completedNaturally: completed);
+    }
+
+    private void OnStartBreakClicked(object sender, RoutedEventArgs e)
+    {
+        if (!_isWaitingToStart || _isClosing) return;
+
+        _isWaitingToStart = false;
+        ActionButtonsContainer.Visibility = Visibility.Collapsed;
+        RunSubtitle.Text = "Step away";
+        RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x94, 0xA3, 0xB8));
+
+        if (_settings.SoundEnabled)
+        {
+            SoundService.PlayCheckmark();
+        }
+
+        _countdownTimer.Start();
+    }
+
+    private void OnSnoozeDropdownClicked(object sender, RoutedEventArgs e)
+    {
+        if (_isClosing) return;
+
+        bool isCurrentlyOpen = SnoozePanel.Visibility == Visibility.Visible;
+        if (isCurrentlyOpen)
+        {
+            SnoozePanel.Visibility = Visibility.Collapsed;
+            CaretIcon.Data = Geometry.Parse("M 2.5,7 L 6,3.5 L 9.5,7");
+        }
+        else
+        {
+            SnoozePanel.Visibility = Visibility.Visible;
+            CaretIcon.Data = Geometry.Parse("M 2.5,4.5 L 6,8 L 9.5,4.5");
+        }
+    }
+
+    private void OnSnooze5MinClicked(object sender, RoutedEventArgs e) => Snooze(TimeSpan.FromMinutes(5));
+    private void OnSnooze10MinClicked(object sender, RoutedEventArgs e) => Snooze(TimeSpan.FromMinutes(10));
+    private void OnSnooze15MinClicked(object sender, RoutedEventArgs e) => Snooze(TimeSpan.FromMinutes(15));
+    private void OnSnooze30MinClicked(object sender, RoutedEventArgs e) => Snooze(TimeSpan.FromMinutes(30));
+
+    private void Snooze(TimeSpan duration)
+    {
+        if (_isClosing) return;
+        _countdownTimer.Stop();
+        SailAwaySnooze(duration);
+    }
+
+    private void SailAwaySnooze(TimeSpan duration)
+    {
+        if (_isClosing) return;
+        _isClosing = true;
+
+        var slideOut = new DoubleAnimation
+        {
+            From = 0,
+            To = -90,
+            Duration = TimeSpan.FromMilliseconds(350),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+
+        var fadeOut = new DoubleAnimation
+        {
+            From = 1.0,
+            To = 0.0,
+            Duration = TimeSpan.FromMilliseconds(300)
+        };
+
+        slideOut.Completed += (s, e) =>
+        {
+            Close();
+            _intervalManager.SnoozeBreak(_breakType, duration);
+        };
+
+        ContainerTranslate.BeginAnimation(TranslateTransform.YProperty, slideOut);
+        RootContainer.BeginAnimation(OpacityProperty, fadeOut);
     }
 
     private void SailAway(bool completedNaturally)

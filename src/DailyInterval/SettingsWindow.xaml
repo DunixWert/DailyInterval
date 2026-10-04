@@ -106,6 +106,8 @@
                 <!-- Stretch / Movement Break Section -->
                 <TextBlock Text="MOVEMENT &amp; STRETCH BREAK" FontSize="10.5" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,8"/>
                 <CheckBox x:Name="ChkLongBreakEnabled" Content="Enable 5-min stretch break every hour" IsChecked="True" Margin="0,0,0,8"/>
+                <CheckBox x:Name="ChkLongBreakManualStart" Content="Require pressing Start to begin break" Margin="0,0,0,8" IsEnabled="{Binding ElementName=ChkLongBreakEnabled, Path=IsChecked}"/>
+                <CheckBox x:Name="ChkLongBreakRequireChecklist" Content="Keep break open until all checklist items are completed" Margin="0,0,0,8" IsEnabled="{Binding ElementName=ChkLongBreakEnabled, Path=IsChecked}"/>
                 <Grid Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>

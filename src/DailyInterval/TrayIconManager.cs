@@ -13,6 +13,7 @@ public class TrayIconManager : IDisposable
     private readonly ToolStripMenuItem _statusMenuItem;
     private readonly ToolStripMenuItem _resumeMenuItem;
     private readonly ToolStripMenuItem _pauseSubMenu;
+    private readonly ToolStripMenuItem _snoozeMenuItem;
 
     public event Action? SettingsRequested;
 
@@ -23,6 +24,7 @@ public class TrayIconManager : IDisposable
 
         _statusMenuItem = new ToolStripMenuItem("DailyInterval - Ready") { Enabled = false };
         _resumeMenuItem = new ToolStripMenuItem("▶ Resume", null, (s, e) => _intervalManager.Resume()) { Visible = false };
+        _snoozeMenuItem = new ToolStripMenuItem("⏰ Snooze Stretch Break (10m)", null, (s, e) => _intervalManager.SnoozeBreak(BreakType.LongMovementBreak, TimeSpan.FromMinutes(10))) { Visible = false };
 
         _pauseSubMenu = new ToolStripMenuItem("⏸ Pause");
         _pauseSubMenu.DropDownItems.Add("30 Minutes", null, (s, e) => _intervalManager.Pause(TimeSpan.FromMinutes(30)));
@@ -35,6 +37,7 @@ public class TrayIconManager : IDisposable
         contextMenu.Items.Add(new ToolStripSeparator());
         contextMenu.Items.Add(new ToolStripMenuItem("👁 Take Eye Break (20s)", null, (s, e) => _intervalManager.TriggerBreakNow(BreakType.MicroEyeBreak)));
         contextMenu.Items.Add(new ToolStripMenuItem("🧘 Take Stretch Break (5m)", null, (s, e) => _intervalManager.TriggerBreakNow(BreakType.LongMovementBreak)));
+        contextMenu.Items.Add(_snoozeMenuItem);
         contextMenu.Items.Add(_resumeMenuItem);
         contextMenu.Items.Add(_pauseSubMenu);
         contextMenu.Items.Add(new ToolStripSeparator());
@@ -78,12 +81,14 @@ public class TrayIconManager : IDisposable
             case IntervalState.Working:
                 _resumeMenuItem.Visible = false;
                 _pauseSubMenu.Visible = true;
+                _snoozeMenuItem.Visible = false;
                 _statusMenuItem.Text = "DailyInterval - Active";
                 _notifyIcon.Text = "DailyInterval - Active";
                 break;
             case IntervalState.Paused:
                 _resumeMenuItem.Visible = true;
                 _pauseSubMenu.Visible = false;
+                _snoozeMenuItem.Visible = false;
                 string pauseText = _intervalManager.PauseUntil.HasValue
                     ? $"Paused ({_intervalManager.PauseUntil.Value:HH:mm})"
                     : "Paused";
@@ -91,6 +96,7 @@ public class TrayIconManager : IDisposable
                 _notifyIcon.Text = $"DailyInterval - {pauseText}";
                 break;
             case IntervalState.OnBreak:
+                _snoozeMenuItem.Visible = _intervalManager.ActiveBreakType == BreakType.LongMovementBreak;
                 string breakName = _intervalManager.ActiveBreakType == BreakType.LongMovementBreak ? "Stretch Break (5m)" : "Eye Break (20s)";
                 _statusMenuItem.Text = $"On {breakName}";
                 _notifyIcon.Text = $"DailyInterval - {breakName}";

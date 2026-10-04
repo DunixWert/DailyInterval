@@ -26,6 +26,8 @@ public partial class SettingsWindow : Window
         TxtBreakSeconds.Text = _settings.BreakSeconds.ToString();
 
         ChkLongBreakEnabled.IsChecked = _settings.LongBreakEnabled;
+        ChkLongBreakManualStart.IsChecked = _settings.LongBreakManualStart;
+        ChkLongBreakRequireChecklist.IsChecked = _settings.LongBreakRequireChecklistCompletion;
         TxtLongIntervalMinutes.Text = _settings.LongIntervalMinutes.ToString();
         TxtLongBreakMinutes.Text = _settings.LongBreakMinutes.ToString();
 
@@ -66,6 +68,8 @@ public partial class SettingsWindow : Window
 
         // Validate Long Break
         _settings.LongBreakEnabled = ChkLongBreakEnabled.IsChecked == true;
+        _settings.LongBreakManualStart = ChkLongBreakManualStart.IsChecked == true;
+        _settings.LongBreakRequireChecklistCompletion = ChkLongBreakRequireChecklist.IsChecked == true;
 
         if (int.TryParse(TxtLongIntervalMinutes.Text, out int longInterval) && longInterval >= 10 && longInterval <= 360)
         {

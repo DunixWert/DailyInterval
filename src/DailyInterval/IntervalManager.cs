@@ -78,6 +78,27 @@ public class IntervalManager
         ResetAfterBreak(ActiveBreakType);
     }
 
+    public void SnoozeBreak(BreakType breakType, TimeSpan snoozeDuration)
+    {
+        if (State != IntervalState.OnBreak) return;
+
+        BreakEnded?.Invoke();
+        SetState(IntervalState.Working);
+
+        if (breakType == BreakType.LongMovementBreak)
+        {
+            LongTimeRemaining = snoozeDuration;
+            if (MicroTimeRemaining <= TimeSpan.Zero)
+            {
+                MicroTimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+            }
+        }
+        else
+        {
+            MicroTimeRemaining = snoozeDuration;
+        }
+    }
+
     private void ResetAfterBreak(BreakType completedBreak)
     {
         if (completedBreak == BreakType.LongMovementBreak)

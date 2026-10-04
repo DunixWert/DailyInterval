@@ -90,6 +90,107 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="SplitStartButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder" Background="Transparent" CornerRadius="7,0,0,7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#18000000"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#30000000"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SplitCaretButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder" Background="Transparent" CornerRadius="0,7,7,0">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#18000000"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#30000000"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SnoozeOptionButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#1E2332"/>
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, sans-serif"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="PillBorder" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PillBorder" Property="Background" Value="#2D3448"/>
+                                <Setter Property="Foreground" Value="#F8FAFC"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SnoozeOptionAccentButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#38BDF8"/>
+            <Setter Property="Foreground" Value="#0F172A"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, sans-serif"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="PillBorder" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PillBorder" Property="Background" Value="#7DD3FC"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid x:Name="RootContainer" RenderTransformOrigin="0.5,0.5">
@@ -155,7 +256,8 @@
                     </TextBlock>
 
                     <!-- Subtle Ghost Skip Button -->
-                    <Button Grid.Column="2"
+                    <Button x:Name="BtnSkip"
+                            Grid.Column="2"
                             Style="{StaticResource GhostSkipButtonStyle}"
                             Click="OnSkipClicked"
                             ToolTip="Skip break"
@@ -185,6 +287,92 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                </StackPanel>
+
+                <!-- Long Break Manual Start & Snooze Section -->
+                <StackPanel x:Name="ActionButtonsContainer" Visibility="Collapsed" Margin="0,8,0,1">
+                    <Border Background="#38BDF8" CornerRadius="7" Height="28">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="1"/>
+                                <ColumnDefinition Width="34"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Main Start Action -->
+                            <Button x:Name="BtnStartBreak"
+                                    Grid.Column="0"
+                                    Style="{StaticResource SplitStartButtonStyle}"
+                                    Click="OnStartBreakClicked"
+                                    ToolTip="Start stretch break countdown">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path Data="M 4,3 L 11,7.5 L 4,12 Z"
+                                          Fill="#0F172A"
+                                          Width="10" Height="10"
+                                          Stretch="Uniform"
+                                          Margin="0,0,6,0"
+                                          VerticalAlignment="Center"/>
+                                    <TextBlock Text="Start Break"
+                                               FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#0F172A"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <!-- Vertical Divider -->
+                            <Rectangle Grid.Column="1" Fill="#0284C7" Opacity="0.35" Width="1" VerticalAlignment="Stretch"/>
+
+                            <!-- Caret / Snooze Dropdown Button -->
+                            <Button x:Name="BtnSnoozeDropdown"
+                                    Grid.Column="2"
+                                    Style="{StaticResource SplitCaretButtonStyle}"
+                                    Click="OnSnoozeDropdownClicked"
+                                    ToolTip="Snooze break (10m default)">
+                                <Path x:Name="CaretIcon"
+                                      Data="M 2.5,7 L 6,3.5 L 9.5,7"
+                                      Stroke="#0F172A"
+                                      StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      Width="10" Height="9"
+                                      Stretch="Uniform"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- Snooze Panel (expanded by ^ button) -->
+                    <Border x:Name="SnoozePanel"
+                            Visibility="Collapsed"
+                            Background="#141720"
+                            BorderBrush="#252A38"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            Margin="0,5,0,0"
+                            Padding="5,4">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="SNOOZE BREAK FOR"
+                                       FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif"
+                                       FontSize="9"
+                                       FontWeight="Bold"
+                                       Foreground="#64748B"
+                                       Margin="2,0,0,3"/>
+                            <UniformGrid Grid.Row="1" Columns="4">
+                                <Button Content="5m" Style="{StaticResource SnoozeOptionButtonStyle}" Click="OnSnooze5MinClicked" Margin="1,0" ToolTip="Snooze for 5 minutes"/>
+                                <Button Content="10m" Style="{StaticResource SnoozeOptionAccentButtonStyle}" Click="OnSnooze10MinClicked" Margin="1,0" ToolTip="Snooze for 10 minutes"/>
+                                <Button Content="15m" Style="{StaticResource SnoozeOptionButtonStyle}" Click="OnSnooze15MinClicked" Margin="1,0" ToolTip="Snooze for 15 minutes"/>
+                                <Button Content="30m" Style="{StaticResource SnoozeOptionButtonStyle}" Click="OnSnooze30MinClicked" Margin="1,0" ToolTip="Snooze for 30 minutes"/>
+                            </UniformGrid>
+                        </Grid>
+                    </Border>
                 </StackPanel>
             </StackPanel>
         </Border>
