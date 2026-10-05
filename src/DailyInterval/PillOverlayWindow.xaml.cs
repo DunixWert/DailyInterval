@@ -42,12 +42,16 @@ public partial class PillOverlayWindow : Window
     private bool _isWaitingToStart;
     private ObservableCollection<ChecklistViewModelItem>? _checklistItems;
 
+    public MascotControl MascotControl => Mascot;
+
     public PillOverlayWindow(IntervalManager intervalManager, AppSettings settings, BreakType breakType)
     {
         InitializeComponent();
         _intervalManager = intervalManager;
         _settings = settings;
         _breakType = breakType;
+
+        Mascot.ReactionOccurred += OnMascotReaction;
 
         if (_breakType == BreakType.MicroEyeBreak)
         {
@@ -96,6 +100,29 @@ public partial class PillOverlayWindow : Window
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
+    }
+
+    private void OnMascotReaction(string message)
+    {
+        ReactionLabel.Text = message;
+        ReactionBadge.Visibility = Visibility.Visible;
+        ReactionBadge.Opacity = 1.0;
+
+        var fadeAnim = new DoubleAnimation
+        {
+            From = 1.0,
+            To = 0.0,
+            BeginTime = TimeSpan.FromMilliseconds(1400),
+            Duration = TimeSpan.FromMilliseconds(400)
+        };
+        fadeAnim.Completed += (s, e) =>
+        {
+            if (ReactionBadge.Opacity <= 0.05)
+            {
+                ReactionBadge.Visibility = Visibility.Collapsed;
+            }
+        };
+        ReactionBadge.BeginAnimation(OpacityProperty, fadeAnim);
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -152,7 +179,7 @@ public partial class PillOverlayWindow : Window
         RootContainer.BeginAnimation(OpacityProperty, fadeAnimation);
     }
 
-    private void OnCountdownTick(object? sender, EventArgs e)
+    private async void OnCountdownTick(object? sender, EventArgs e)
     {
         _remainingSeconds--;
         UpdateCountdownLabel();
@@ -175,7 +202,37 @@ public partial class PillOverlayWindow : Window
             }
 
             _countdownTimer.Stop();
-            SailAway(completedNaturally: true);
+            _remainingSeconds = 0;
+            UpdateCountdownLabel();
+            UpdateProgressArc(0.0);
+
+            // Celebrate completion!
+            if (_breakType == BreakType.MicroEyeBreak)
+            {
+                RunTitle.Text = "Eyes refreshed!";
+                RunSubtitle.Text = "Great job!";
+                RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x34, 0xD3, 0x99));
+                Mascot.CelebrateLookingDone();
+            }
+            else
+            {
+                RunTitle.Text = "All done!";
+                RunSubtitle.Text = "Great work!";
+                RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x34, 0xD3, 0x99));
+                Mascot.CelebrateAllDone();
+            }
+
+            if (_settings.SoundEnabled)
+            {
+                SoundService.PlayBreakEnd();
+            }
+
+            // Allow the user to enjoy the mascot victory animation before sailing away
+            await Task.Delay(2300);
+            if (!_isClosing)
+            {
+                SailAway(completedNaturally: true);
+            }
         }
     }
 
@@ -198,12 +255,12 @@ public partial class PillOverlayWindow : Window
         {
             int mins = (int)Math.Ceiling(sec / 60.0);
             CountdownLabel.Text = $"{mins}m";
-            CountdownLabel.FontSize = 9.5;
+            CountdownLabel.FontSize = 11.5;
         }
         else
         {
             CountdownLabel.Text = sec.ToString();
-            CountdownLabel.FontSize = 10.5;
+            CountdownLabel.FontSize = 13.5;
         }
     }
 
@@ -216,9 +273,15 @@ public partial class PillOverlayWindow : Window
                 item.IsChecked = cb.IsChecked == true;
             }
 
-            if (cb.IsChecked == true && _settings.SoundEnabled)
+            if (cb.IsChecked == true)
             {
-                SoundService.PlayCheckmark();
+                // Cheer with mascot reaction when ticking boxes!
+                Mascot.CelebrateCheckItem();
+
+                if (_settings.SoundEnabled)
+                {
+                    SoundService.PlayCheckmark();
+                }
             }
         }
 
@@ -228,11 +291,14 @@ public partial class PillOverlayWindow : Window
             if (AreAllChecklistItemsCompleted())
             {
                 BtnSkip.ToolTip = "Finish break";
+                Mascot.CelebrateAllDone();
+
                 if (_remainingSeconds <= 0 && !_isWaitingToStart && !_isClosing)
                 {
-                    RunSubtitle.Text = "All done!";
+                    RunTitle.Text = "All done!";
+                    RunSubtitle.Text = "Great work!";
                     RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x34, 0xD3, 0x99));
-                    await Task.Delay(400);
+                    await Task.Delay(2200);
                     if (!_isClosing && AreAllChecklistItemsCompleted())
                     {
                         SailAway(completedNaturally: true);
@@ -276,6 +342,8 @@ public partial class PillOverlayWindow : Window
         ActionButtonsContainer.Visibility = Visibility.Collapsed;
         RunSubtitle.Text = "Step away";
         RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x94, 0xA3, 0xB8));
+
+        Mascot.Cheer("Let's stretch!");
 
         if (_settings.SoundEnabled)
         {
@@ -349,11 +417,6 @@ public partial class PillOverlayWindow : Window
         if (_isClosing) return;
         _isClosing = true;
 
-        if (completedNaturally && _settings.SoundEnabled)
-        {
-            SoundService.PlayBreakEnd();
-        }
-
         var slideOut = new DoubleAnimation
         {
             From = 0,
@@ -388,9 +451,9 @@ public partial class PillOverlayWindow : Window
 
     private void UpdateProgressArc(double fraction)
     {
-        double cx = 14;
-        double cy = 14;
-        double r = 12;
+        double cx = 19;
+        double cy = 19;
+        double r = 16;
 
         if (fraction <= 0.001)
         {

@@ -1,8 +1,9 @@
 <Window x:Class="DailyInterval.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:DailyInterval"
         Title="DailyInterval Settings"
-        Height="540" Width="410"
+        Height="590" Width="470"
         WindowStartupLocation="CenterScreen"
         Background="#181A20"
         Foreground="#F8FAFC"
@@ -20,21 +21,24 @@
             <Setter Property="Foreground" Value="#F8FAFC"/>
             <Setter Property="BorderBrush" Value="#383D4D"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Padding" Value="9,5"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="#F8FAFC"/>
-            <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="Margin" Value="0,4"/>
         </Style>
 
         <Style x:Key="AccentButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="#38BDF8"/>
             <Setter Property="Foreground" Value="#0F172A"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="16,6"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="18,8"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -51,7 +55,8 @@
         <Style x:Key="SecondaryButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="#2A2E3B"/>
             <Setter Property="Foreground" Value="#E2E8F0"/>
-            <Setter Property="Padding" Value="13,5"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="15,7"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -66,69 +71,78 @@
         </Style>
     </Window.Resources>
 
-    <Grid Margin="22">
+    <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <StackPanel Grid.Row="0" Margin="0,0,0,16">
-            <TextBlock Text="DailyInterval" FontSize="19" FontWeight="Bold" Foreground="#38BDF8"/>
-            <TextBlock Text="Dual-cadence rest intervals &amp; stretch notes" FontSize="12" Foreground="#94A3B8" Margin="0,1,0,0"/>
-        </StackPanel>
+        <!-- Header with Title and Mascot -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                <TextBlock Text="DailyInterval" FontSize="21" FontWeight="Bold" Foreground="#38BDF8"/>
+                <TextBlock Text="Dual-cadence rest intervals &amp; stretch notes" FontSize="13" Foreground="#94A3B8" Margin="0,2,0,0"/>
+            </StackPanel>
+
+            <local:MascotControl Grid.Column="1" Width="52" Height="50" VerticalAlignment="Center" Margin="0,0,4,0"/>
+        </Grid>
 
         <!-- Form Scroll Area -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,8,0">
                 <!-- Eye Break Section -->
-                <TextBlock Text="EYE STRAIN BREAK (20-20-20)" FontSize="10.5" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,8"/>
+                <TextBlock Text="EYE STRAIN BREAK (20-20-20)" FontSize="11" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,8"/>
                 <Grid Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="70"/>
+                        <ColumnDefinition Width="75"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Eye Break Interval (mins)" FontSize="12.5" VerticalAlignment="Center"/>
+                    <TextBlock Text="Eye Break Interval (mins)" FontSize="13.5" VerticalAlignment="Center"/>
                     <TextBox x:Name="TxtIntervalMinutes" Grid.Column="1" HorizontalContentAlignment="Center"/>
                 </Grid>
                 <Grid Margin="0,0,0,14">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="70"/>
+                        <ColumnDefinition Width="75"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Eye Break Length (secs)" FontSize="12.5" VerticalAlignment="Center"/>
+                    <TextBlock Text="Eye Break Length (secs)" FontSize="13.5" VerticalAlignment="Center"/>
                     <TextBox x:Name="TxtBreakSeconds" Grid.Column="1" HorizontalContentAlignment="Center"/>
                 </Grid>
 
                 <Separator Background="#2A2E3D" Margin="0,2,0,14"/>
 
                 <!-- Stretch / Movement Break Section -->
-                <TextBlock Text="MOVEMENT &amp; STRETCH BREAK" FontSize="10.5" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,8"/>
+                <TextBlock Text="MOVEMENT &amp; STRETCH BREAK" FontSize="11" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,8"/>
                 <CheckBox x:Name="ChkLongBreakEnabled" Content="Enable 5-min stretch break every hour" IsChecked="True" Margin="0,0,0,8"/>
                 <CheckBox x:Name="ChkLongBreakManualStart" Content="Require pressing Start to begin break" Margin="0,0,0,8" IsEnabled="{Binding ElementName=ChkLongBreakEnabled, Path=IsChecked}"/>
                 <CheckBox x:Name="ChkLongBreakRequireChecklist" Content="Keep break open until all checklist items are completed" Margin="0,0,0,8" IsEnabled="{Binding ElementName=ChkLongBreakEnabled, Path=IsChecked}"/>
                 <Grid Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="70"/>
+                        <ColumnDefinition Width="75"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Stretch Interval (mins)" FontSize="12.5" VerticalAlignment="Center"/>
+                    <TextBlock Text="Stretch Interval (mins)" FontSize="13.5" VerticalAlignment="Center"/>
                     <TextBox x:Name="TxtLongIntervalMinutes" Grid.Column="1" HorizontalContentAlignment="Center"/>
                 </Grid>
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="70"/>
+                        <ColumnDefinition Width="75"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Stretch Duration (mins)" FontSize="12.5" VerticalAlignment="Center"/>
+                    <TextBlock Text="Stretch Duration (mins)" FontSize="13.5" VerticalAlignment="Center"/>
                     <TextBox x:Name="TxtLongBreakMinutes" Grid.Column="1" HorizontalContentAlignment="Center"/>
                 </Grid>
 
                 <!-- Checklist / Notes items -->
                 <StackPanel Margin="0,0,0,14">
-                    <TextBlock Text="Break Checklist Items (1 per line):" FontSize="12" Foreground="#CBD5E1" Margin="0,0,0,4"/>
-                    <TextBox x:Name="TxtChecklistItems" Height="70" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="12"/>
+                    <TextBlock Text="Break Checklist Items (1 per line):" FontSize="13" Foreground="#CBD5E1" Margin="0,0,0,5"/>
+                    <TextBox x:Name="TxtChecklistItems" Height="80" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="12.5"/>
                 </StackPanel>
 
                 <Separator Background="#2A2E3D" Margin="0,2,0,14"/>
@@ -141,15 +155,15 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <CheckBox x:Name="ChkSoundEnabled" Grid.Column="0" Content="Play soothing harmonic chimes" IsChecked="True"/>
-                    <Button Grid.Column="1" Content="Preview Chime" Style="{StaticResource SecondaryButtonStyle}" Click="OnPreviewChimeClicked" FontSize="11" Padding="8,3"/>
+                    <Button Grid.Column="1" Content="Preview Chime" Style="{StaticResource SecondaryButtonStyle}" Click="OnPreviewChimeClicked" FontSize="11.5" Padding="9,4"/>
                 </Grid>
                 <CheckBox x:Name="ChkStartWithWindows" Content="Launch automatically on Windows startup"/>
             </StackPanel>
         </ScrollViewer>
 
         <!-- Actions -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-            <Button Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" Click="OnCancelClicked" Margin="0,0,8,0"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" Click="OnCancelClicked" Margin="0,0,10,0"/>
             <Button Content="Save Changes" Style="{StaticResource AccentButtonStyle}" Click="OnSaveClicked"/>
         </StackPanel>
     </Grid>

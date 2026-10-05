@@ -23,10 +23,10 @@ public class TrayIconManager : IDisposable
         _settings = settings;
 
         _statusMenuItem = new ToolStripMenuItem("DailyInterval - Ready") { Enabled = false };
-        _resumeMenuItem = new ToolStripMenuItem("▶ Resume", null, (s, e) => _intervalManager.Resume()) { Visible = false };
-        _snoozeMenuItem = new ToolStripMenuItem("⏰ Snooze Stretch Break (10m)", null, (s, e) => _intervalManager.SnoozeBreak(BreakType.LongMovementBreak, TimeSpan.FromMinutes(10))) { Visible = false };
+        _resumeMenuItem = new ToolStripMenuItem("Resume", CreateResumeIcon(), (s, e) => _intervalManager.Resume()) { Visible = false };
+        _snoozeMenuItem = new ToolStripMenuItem("Snooze Stretch Break (10m)", CreateClockIcon(), (s, e) => _intervalManager.SnoozeBreak(BreakType.LongMovementBreak, TimeSpan.FromMinutes(10))) { Visible = false };
 
-        _pauseSubMenu = new ToolStripMenuItem("⏸ Pause");
+        _pauseSubMenu = new ToolStripMenuItem("Pause", CreatePauseIcon());
         _pauseSubMenu.DropDownItems.Add("30 Minutes", null, (s, e) => _intervalManager.Pause(TimeSpan.FromMinutes(30)));
         _pauseSubMenu.DropDownItems.Add("1 Hour", null, (s, e) => _intervalManager.Pause(TimeSpan.FromHours(1)));
         _pauseSubMenu.DropDownItems.Add("2 Hours", null, (s, e) => _intervalManager.Pause(TimeSpan.FromHours(2)));
@@ -35,15 +35,15 @@ public class TrayIconManager : IDisposable
         var contextMenu = new ContextMenuStrip();
         contextMenu.Items.Add(_statusMenuItem);
         contextMenu.Items.Add(new ToolStripSeparator());
-        contextMenu.Items.Add(new ToolStripMenuItem("👁 Take Eye Break (20s)", null, (s, e) => _intervalManager.TriggerBreakNow(BreakType.MicroEyeBreak)));
-        contextMenu.Items.Add(new ToolStripMenuItem("🧘 Take Stretch Break (5m)", null, (s, e) => _intervalManager.TriggerBreakNow(BreakType.LongMovementBreak)));
+        contextMenu.Items.Add(new ToolStripMenuItem("Take Eye Break (20s)", CreateEyeIcon(), (s, e) => _intervalManager.TriggerBreakNow(BreakType.MicroEyeBreak)));
+        contextMenu.Items.Add(new ToolStripMenuItem("Take Stretch Break (5m)", CreateStretchIcon(), (s, e) => _intervalManager.TriggerBreakNow(BreakType.LongMovementBreak)));
         contextMenu.Items.Add(_snoozeMenuItem);
         contextMenu.Items.Add(_resumeMenuItem);
         contextMenu.Items.Add(_pauseSubMenu);
         contextMenu.Items.Add(new ToolStripSeparator());
-        contextMenu.Items.Add(new ToolStripMenuItem("⚙ Settings...", null, (s, e) => SettingsRequested?.Invoke()));
+        contextMenu.Items.Add(new ToolStripMenuItem("Settings...", CreateSettingsIcon(), (s, e) => SettingsRequested?.Invoke()));
         contextMenu.Items.Add(new ToolStripSeparator());
-        contextMenu.Items.Add(new ToolStripMenuItem("✕ Exit", null, (s, e) => System.Windows.Application.Current.Shutdown()));
+        contextMenu.Items.Add(new ToolStripMenuItem("Exit", CreateExitIcon(), (s, e) => System.Windows.Application.Current.Shutdown()));
 
         _notifyIcon = new NotifyIcon
         {
@@ -103,6 +103,80 @@ public class TrayIconManager : IDisposable
                 break;
         }
     }
+
+    private static Bitmap CreateMenuIcon(Action<Graphics> draw)
+    {
+        var bmp = new Bitmap(16, 16);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.HighQuality;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.Clear(Color.Transparent);
+        draw(g);
+        return bmp;
+    }
+
+    private static Bitmap CreateEyeIcon() => CreateMenuIcon(g =>
+    {
+        using var pen = new Pen(Color.FromArgb(56, 189, 248), 1.4f);
+        using var brush = new SolidBrush(Color.FromArgb(56, 189, 248));
+        g.DrawArc(pen, 1, 3, 14, 10, 0, 180);
+        g.DrawArc(pen, 1, 3, 14, 10, 180, 180);
+        g.FillEllipse(brush, 6.2f, 6.2f, 3.6f, 3.6f);
+    });
+
+    private static Bitmap CreateStretchIcon() => CreateMenuIcon(g =>
+    {
+        using var pen = new Pen(Color.FromArgb(56, 189, 248), 1.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var brush = new SolidBrush(Color.FromArgb(56, 189, 248));
+        g.FillEllipse(brush, 6, 1, 4, 4);
+        g.DrawLine(pen, 8, 5, 8, 11);
+        g.DrawLine(pen, 3, 4, 8, 7);
+        g.DrawLine(pen, 8, 7, 13, 4);
+        g.DrawLine(pen, 8, 11, 5, 15);
+        g.DrawLine(pen, 8, 11, 11, 15);
+    });
+
+    private static Bitmap CreateClockIcon() => CreateMenuIcon(g =>
+    {
+        using var pen = new Pen(Color.FromArgb(56, 189, 248), 1.4f);
+        using var handPen = new Pen(Color.FromArgb(56, 189, 248), 1.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        g.DrawEllipse(pen, 1.5f, 1.5f, 13f, 13f);
+        g.DrawLine(handPen, 8f, 8f, 8f, 4.5f);
+        g.DrawLine(handPen, 8f, 8f, 11f, 8f);
+    });
+
+    private static Bitmap CreateResumeIcon() => CreateMenuIcon(g =>
+    {
+        using var brush = new SolidBrush(Color.FromArgb(52, 211, 153));
+        var points = new[] { new PointF(4.5f, 3f), new PointF(12.5f, 8f), new PointF(4.5f, 13f) };
+        g.FillPolygon(brush, points);
+    });
+
+    private static Bitmap CreatePauseIcon() => CreateMenuIcon(g =>
+    {
+        using var brush = new SolidBrush(Color.FromArgb(244, 114, 182));
+        g.FillRectangle(brush, 3.5f, 3f, 3f, 10f);
+        g.FillRectangle(brush, 9.5f, 3f, 3f, 10f);
+    });
+
+    private static Bitmap CreateSettingsIcon() => CreateMenuIcon(g =>
+    {
+        using var pen = new Pen(Color.FromArgb(148, 163, 184), 1.4f);
+        using var brush = new SolidBrush(Color.FromArgb(148, 163, 184));
+        g.DrawEllipse(pen, 3.5f, 3.5f, 9f, 9f);
+        g.FillEllipse(brush, 6.2f, 6.2f, 3.6f, 3.6f);
+        g.DrawLine(pen, 8, 1, 8, 3.5f);
+        g.DrawLine(pen, 8, 12.5f, 8, 15);
+        g.DrawLine(pen, 1, 8, 3.5f, 8);
+        g.DrawLine(pen, 12.5f, 8, 15, 8);
+    });
+
+    private static Bitmap CreateExitIcon() => CreateMenuIcon(g =>
+    {
+        using var pen = new Pen(Color.FromArgb(248, 113, 113), 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        g.DrawLine(pen, 4, 4, 12, 12);
+        g.DrawLine(pen, 12, 4, 4, 12);
+    });
 
     private static Icon GenerateMinimalTrayIcon()
     {
