@@ -84,6 +84,20 @@ public class MascotTests
     }
 
     [Fact]
+    public void MascotControl_Disappoint_RaisesReaction()
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            string? captured = null;
+            mascot.ReactionOccurred += msg => captured = msg;
+
+            mascot.Disappoint("Blinky is sad...");
+            Assert.Equal("Blinky is sad...", captured);
+        });
+    }
+
+    [Fact]
     public void PillOverlayWindow_InstantiatesMicroBreakWithMascot()
     {
         RunOnSta(() =>
@@ -112,6 +126,38 @@ public class MascotTests
             Assert.NotNull(window.MascotControl);
             Assert.Equal(440, window.Width);
             window.Close();
+        });
+    }
+
+    [Fact]
+    public void PillOverlayWindow_StrictModeHidesSkipOnMicroBreak()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new AppSettings { StrictModeMicroBreaks = true };
+            var manager = new IntervalManager(settings);
+            var microWindow = new PillOverlayWindow(manager, settings, BreakType.MicroEyeBreak);
+
+            Assert.Equal(System.Windows.Visibility.Collapsed, microWindow.SkipContainerControl.Visibility);
+            microWindow.Close();
+
+            var longWindow = new PillOverlayWindow(manager, settings, BreakType.LongMovementBreak);
+            Assert.Equal(System.Windows.Visibility.Visible, longWindow.SkipContainerControl.Visibility);
+            longWindow.Close();
+        });
+    }
+
+    [Fact]
+    public void PillOverlayWindow_NonStrictModeShowsSkipOnMicroBreak()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new AppSettings { StrictModeMicroBreaks = false };
+            var manager = new IntervalManager(settings);
+            var microWindow = new PillOverlayWindow(manager, settings, BreakType.MicroEyeBreak);
+
+            Assert.Equal(System.Windows.Visibility.Visible, microWindow.SkipContainerControl.Visibility);
+            microWindow.Close();
         });
     }
 }

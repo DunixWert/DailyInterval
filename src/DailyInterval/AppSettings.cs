@@ -11,6 +11,7 @@ public class AppSettings
     // Micro Break (20-20-20 eye rest)
     public int IntervalMinutes { get; set; } = 20;
     public int BreakSeconds { get; set; } = 20;
+    public bool StrictModeMicroBreaks { get; set; } = false;
 
     // Long Break (Hourly movement / stretch)
     public bool LongBreakEnabled { get; set; } = true;

@@ -24,6 +24,7 @@ public partial class SettingsWindow : Window
     {
         TxtIntervalMinutes.Text = _settings.IntervalMinutes.ToString();
         TxtBreakSeconds.Text = _settings.BreakSeconds.ToString();
+        ChkStrictModeMicroBreaks.IsChecked = _settings.StrictModeMicroBreaks;
 
         ChkLongBreakEnabled.IsChecked = _settings.LongBreakEnabled;
         ChkLongBreakManualStart.IsChecked = _settings.LongBreakManualStart;
@@ -65,6 +66,8 @@ public partial class SettingsWindow : Window
             WpfMessageBox.Show("Please enter an eye break length between 5 and 300 seconds.", "DailyInterval", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+
+        _settings.StrictModeMicroBreaks = ChkStrictModeMicroBreaks.IsChecked == true;
 
         // Validate Long Break
         _settings.LongBreakEnabled = ChkLongBreakEnabled.IsChecked == true;

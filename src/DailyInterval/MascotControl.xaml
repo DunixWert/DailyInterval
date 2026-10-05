@@ -126,6 +126,27 @@
                   StrokeEndLineCap="Round"/>
         </Grid>
 
+        <!-- Sad / Disappointed Eyes (Drooped eyes with teardrop T_T) -->
+        <Grid x:Name="SadEyes" Visibility="Collapsed">
+            <!-- Left sad drooped curve -->
+            <Path Data="M 15,19 C 17,23 21,23 23,19" 
+                  Stroke="#0F172A" 
+                  StrokeThickness="2.2" 
+                  StrokeStartLineCap="Round" 
+                  StrokeEndLineCap="Round"/>
+            <!-- Right sad drooped curve -->
+            <Path Data="M 28.5,19 C 30.5,23 34.5,23 36.5,19" 
+                  Stroke="#0F172A" 
+                  StrokeThickness="2.2" 
+                  StrokeStartLineCap="Round" 
+                  StrokeEndLineCap="Round"/>
+            <!-- Teardrop on left cheek -->
+            <Path x:Name="TearDrop" 
+                  Data="M 19,25 C 17.5,27.5 17.5,29.5 19,29.5 C 20.5,29.5 20.5,27.5 19,25 Z" 
+                  Fill="#38BDF8" 
+                  Opacity="0.95"/>
+        </Grid>
+
         <!-- Beak -->
         <Path Data="M 24,24 L 28,24 L 26,29 Z" Fill="#F59E0B" HorizontalAlignment="Left" VerticalAlignment="Top"/>
 

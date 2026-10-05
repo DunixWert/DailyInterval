@@ -201,7 +201,8 @@
         </Grid.RenderTransform>
 
         <!-- Spacious Obsidian Card -->
-        <Border Margin="8,2,8,8"
+        <Border x:Name="PillCardBorder"
+                Margin="8,2,8,8"
                 Background="#F20D0F15"
                 BorderBrush="#252938"
                 BorderThickness="1.2"
@@ -292,24 +293,50 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- Ghost Skip Button -->
-                    <Button x:Name="BtnSkip"
-                            Grid.Column="3"
-                            Style="{StaticResource GhostSkipButtonStyle}"
-                            Click="OnSkipClicked"
-                            ToolTip="Skip break"
-                            VerticalAlignment="Center"
-                            Margin="4,0,0,0">
-                        <Path Data="M 4,4 L 12,12 M 12,4 L 4,12"
-                              Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"
-                              StrokeThickness="1.8"
+                    <!-- Ghost Skip Button with Hold-to-Skip Ring -->
+                    <Grid x:Name="SkipContainer"
+                          Grid.Column="3"
+                          Width="32" Height="32"
+                          VerticalAlignment="Center"
+                          Margin="4,0,0,0">
+                        <!-- Hold progress background track -->
+                        <Ellipse x:Name="SkipHoldTrack"
+                                 Width="26" Height="26"
+                                 Stroke="#33EF4444"
+                                 StrokeThickness="2.2"
+                                 Visibility="Collapsed"/>
+
+                        <!-- Hold progress arc filling up over 2 seconds -->
+                        <Path x:Name="SkipHoldArc"
+                              Stroke="#EF4444"
+                              StrokeThickness="2.4"
                               StrokeStartLineCap="Round"
                               StrokeEndLineCap="Round"
-                              Width="16" Height="16"
-                              Stretch="Uniform"
+                              Width="32" Height="32"
                               HorizontalAlignment="Center"
-                              VerticalAlignment="Center"/>
-                    </Button>
+                              VerticalAlignment="Center"
+                              IsHitTestVisible="False"/>
+
+                        <Button x:Name="BtnSkip"
+                                Style="{StaticResource GhostSkipButtonStyle}"
+                                ToolTip="Hold 2s to skip break"
+                                PreviewMouseLeftButtonDown="OnSkipPreviewMouseDown"
+                                PreviewMouseLeftButtonUp="OnSkipPreviewMouseUp"
+                                MouseLeave="OnSkipMouseLeave"
+                                Width="26" Height="26"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+                            <Path Data="M 4,4 L 12,12 M 12,4 L 4,12"
+                                  Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"
+                                  StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"/>
+                        </Button>
+                    </Grid>
                 </Grid>
 
                 <!-- Long Break Stretches & Checklist Section -->

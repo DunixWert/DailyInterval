@@ -106,7 +106,7 @@
                     <TextBlock Text="Eye Break Interval (mins)" FontSize="13.5" VerticalAlignment="Center"/>
                     <TextBox x:Name="TxtIntervalMinutes" Grid.Column="1" HorizontalContentAlignment="Center"/>
                 </Grid>
-                <Grid Margin="0,0,0,14">
+                <Grid Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="75"/>
@@ -114,6 +114,7 @@
                     <TextBlock Text="Eye Break Length (secs)" FontSize="13.5" VerticalAlignment="Center"/>
                     <TextBox x:Name="TxtBreakSeconds" Grid.Column="1" HorizontalContentAlignment="Center"/>
                 </Grid>
+                <CheckBox x:Name="ChkStrictModeMicroBreaks" Content="Strict Mode (Hide skip button during 20s eye breaks)" Margin="0,0,0,14"/>
 
                 <Separator Background="#2A2E3D" Margin="0,2,0,14"/>
 

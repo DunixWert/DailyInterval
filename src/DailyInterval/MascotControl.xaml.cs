@@ -112,6 +112,89 @@ public partial class MascotControl : WpfUserControl
         _ = TriggerCheerAsync("All done!", isBigCelebration: true);
     }
 
+    public void Disappoint(string message = "Blinky is sad...")
+    {
+        _ = TriggerDisappointmentAsync(message);
+    }
+
+    public async Task TriggerDisappointmentAsync(string message)
+    {
+        if (_isCheering) return;
+        _isCheering = true;
+        ReactionOccurred?.Invoke(message);
+
+        // Switch to sad eyes
+        NormalEyes.Visibility = Visibility.Collapsed;
+        HappyEyes.Visibility = Visibility.Collapsed;
+        SadEyes.Visibility = Visibility.Visible;
+        LeftBlush.Opacity = 0.15;
+        RightBlush.Opacity = 0.15;
+
+        // Stop idle bob & sparkles
+        SparklesLayer.Visibility = Visibility.Collapsed;
+        MascotTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, null);
+
+        // Droop wings downwards and slump body down
+        var droopWingLeft = new DoubleAnimation
+        {
+            To = 24.0,
+            Duration = TimeSpan.FromMilliseconds(320),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        var droopWingRight = new DoubleAnimation
+        {
+            To = -24.0,
+            Duration = TimeSpan.FromMilliseconds(320),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        var slumpBody = new DoubleAnimation
+        {
+            To = 3.5,
+            Duration = TimeSpan.FromMilliseconds(350),
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
+        };
+        var slumpScale = new DoubleAnimation
+        {
+            To = 0.92,
+            Duration = TimeSpan.FromMilliseconds(350),
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
+        };
+
+        LeftWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, droopWingLeft);
+        RightWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, droopWingRight);
+        MascotTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, slumpBody);
+        MascotScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, slumpScale);
+
+        // Subtle sad tremble
+        await Task.Delay(350);
+        var shudder = new DoubleAnimationUsingKeyFrames
+        {
+            Duration = TimeSpan.FromMilliseconds(350)
+        };
+        shudder.KeyFrames.Add(new LinearDoubleKeyFrame(-1.5, KeyTime.FromPercent(0.25)));
+        shudder.KeyFrames.Add(new LinearDoubleKeyFrame(1.5, KeyTime.FromPercent(0.5)));
+        shudder.KeyFrames.Add(new LinearDoubleKeyFrame(-0.8, KeyTime.FromPercent(0.75)));
+        shudder.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromPercent(1.0)));
+        MascotRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, shudder);
+
+        await Task.Delay(1300);
+
+        // Smoothly restore normal appearance
+        SadEyes.Visibility = Visibility.Collapsed;
+        NormalEyes.Visibility = Visibility.Visible;
+        LeftBlush.Opacity = 0.4;
+        RightBlush.Opacity = 0.4;
+
+        var resetWing = new DoubleAnimation { To = 0.0, Duration = TimeSpan.FromMilliseconds(300) };
+        LeftWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, resetWing);
+        RightWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, resetWing);
+        MascotScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, new DoubleAnimation { To = 1.0, Duration = TimeSpan.FromMilliseconds(300) });
+        MascotTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new DoubleAnimation { To = 0.0, Duration = TimeSpan.FromMilliseconds(300) });
+
+        _isCheering = false;
+        StartIdleAnimation();
+    }
+
     private async Task TriggerCheerAsync(string message, bool isBigCelebration)
     {
         _isCheering = true;

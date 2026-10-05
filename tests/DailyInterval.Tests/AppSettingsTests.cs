@@ -19,6 +19,7 @@ public class AppSettingsTests
         Assert.NotEmpty(settings.ChecklistItems);
         Assert.False(settings.LongBreakManualStart);
         Assert.True(settings.LongBreakRequireChecklistCompletion);
+        Assert.False(settings.StrictModeMicroBreaks);
         Assert.True(settings.IdleDetectionEnabled);
         Assert.Equal(5, settings.IdleThresholdMinutes);
         Assert.True(settings.SoundEnabled);
@@ -32,6 +33,7 @@ public class AppSettingsTests
         {
             IntervalMinutes = 25,
             BreakSeconds = 30,
+            StrictModeMicroBreaks = true,
             LongBreakEnabled = true,
             LongIntervalMinutes = 45,
             LongBreakMinutes = 7,
@@ -50,6 +52,7 @@ public class AppSettingsTests
         Assert.NotNull(restored);
         Assert.Equal(25, restored.IntervalMinutes);
         Assert.Equal(30, restored.BreakSeconds);
+        Assert.True(restored.StrictModeMicroBreaks);
         Assert.True(restored.LongBreakEnabled);
         Assert.Equal(45, restored.LongIntervalMinutes);
         Assert.Equal(7, restored.LongBreakMinutes);

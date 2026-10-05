@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -11,6 +12,8 @@ using System.Windows.Threading;
 using WpfColor = System.Windows.Media.Color;
 using WpfPoint = System.Windows.Point;
 using WpfSize = System.Windows.Size;
+using WpfMouseEventArgs = System.Windows.Input.MouseEventArgs;
+using WpfMouseButtonEventArgs = System.Windows.Input.MouseButtonEventArgs;
 
 namespace DailyInterval;
 
@@ -42,7 +45,13 @@ public partial class PillOverlayWindow : Window
     private bool _isWaitingToStart;
     private ObservableCollection<ChecklistViewModelItem>? _checklistItems;
 
+    private DispatcherTimer? _skipHoldTimer;
+    private DateTime _skipHoldStartTime;
+    private const double SkipHoldDurationMs = 2000.0;
+    private static readonly Random _guiltRandom = new();
+
     public MascotControl MascotControl => Mascot;
+    public FrameworkElement SkipContainerControl => SkipContainer;
 
     public PillOverlayWindow(IntervalManager intervalManager, AppSettings settings, BreakType breakType)
     {
@@ -60,6 +69,11 @@ public partial class PillOverlayWindow : Window
             RunSubtitle.Text = "20ft away";
             ChecklistContainer.Visibility = Visibility.Collapsed;
             ActionButtonsContainer.Visibility = Visibility.Collapsed;
+
+            if (_settings.StrictModeMicroBreaks)
+            {
+                SkipContainer.Visibility = Visibility.Collapsed;
+            }
         }
         else
         {
@@ -312,7 +326,7 @@ public partial class PillOverlayWindow : Window
             }
             else
             {
-                BtnSkip.ToolTip = "Skip break";
+                BtnSkip.ToolTip = "Hold 2s to skip break";
                 if (_remainingSeconds <= 0)
                 {
                     ShowWaitingForChecklistUI();
@@ -326,12 +340,140 @@ public partial class PillOverlayWindow : Window
         }
     }
 
+    private void OnSkipPreviewMouseDown(object sender, WpfMouseButtonEventArgs e)
+    {
+        if (_isClosing) return;
+
+        // If break was already naturally completed (e.g. all checklist items ticked), allow immediate finish
+        bool completed = _breakType == BreakType.LongMovementBreak && AreAllChecklistItemsCompleted();
+        if (completed)
+        {
+            SailAway(completedNaturally: true);
+            return;
+        }
+
+        e.Handled = true;
+        _skipHoldStartTime = DateTime.UtcNow;
+        SkipHoldTrack.Visibility = Visibility.Visible;
+        UpdateSkipHoldArc(0.02);
+
+        _skipHoldTimer?.Stop();
+        _skipHoldTimer = new DispatcherTimer(DispatcherPriority.Render)
+        {
+            Interval = TimeSpan.FromMilliseconds(20)
+        };
+        _skipHoldTimer.Tick += OnSkipHoldTimerTick;
+        _skipHoldTimer.Start();
+    }
+
+    private void OnSkipHoldTimerTick(object? sender, EventArgs e)
+    {
+        if (_isClosing)
+        {
+            CancelSkipHold();
+            return;
+        }
+
+        double elapsed = (DateTime.UtcNow - _skipHoldStartTime).TotalMilliseconds;
+        double fraction = Math.Clamp(elapsed / SkipHoldDurationMs, 0.0, 1.0);
+        UpdateSkipHoldArc(fraction);
+
+        if (elapsed >= SkipHoldDurationMs)
+        {
+            CancelSkipHold();
+            TriggerGuiltSkip();
+        }
+    }
+
+    private void OnSkipPreviewMouseUp(object sender, WpfMouseButtonEventArgs e)
+    {
+        if (_isClosing) return;
+        double elapsed = (DateTime.UtcNow - _skipHoldStartTime).TotalMilliseconds;
+        CancelSkipHold();
+
+        if (elapsed > 40 && elapsed < SkipHoldDurationMs)
+        {
+            FlashHoldRequirementHint();
+        }
+    }
+
+    private void OnSkipMouseLeave(object sender, WpfMouseEventArgs e)
+    {
+        if (_isClosing) return;
+        CancelSkipHold();
+    }
+
+    private void CancelSkipHold()
+    {
+        if (_skipHoldTimer != null)
+        {
+            _skipHoldTimer.Stop();
+            _skipHoldTimer.Tick -= OnSkipHoldTimerTick;
+            _skipHoldTimer = null;
+        }
+        SkipHoldTrack.Visibility = Visibility.Collapsed;
+        UpdateSkipHoldArc(0.0);
+    }
+
+    private void FlashHoldRequirementHint()
+    {
+        ReactionLabel.Text = "Hold 2s to skip";
+        ReactionBadge.Background = new SolidColorBrush(WpfColor.FromArgb(0xF0, 0x2A, 0x12, 0x15));
+        ReactionBadge.BorderBrush = new SolidColorBrush(WpfColor.FromRgb(0xEF, 0x44, 0x44));
+        ReactionLabel.Foreground = new SolidColorBrush(WpfColor.FromRgb(0xFC, 0xA5, 0xA5));
+        ReactionIcon.Fill = new SolidColorBrush(WpfColor.FromRgb(0xEF, 0x44, 0x44));
+
+        ReactionBadge.Visibility = Visibility.Visible;
+        ReactionBadge.Opacity = 1.0;
+
+        var fadeAnim = new DoubleAnimation
+        {
+            From = 1.0,
+            To = 0.0,
+            BeginTime = TimeSpan.FromMilliseconds(1200),
+            Duration = TimeSpan.FromMilliseconds(400)
+        };
+        fadeAnim.Completed += (s, e) =>
+        {
+            if (ReactionBadge.Opacity <= 0.05)
+            {
+                ReactionBadge.Visibility = Visibility.Collapsed;
+            }
+        };
+        ReactionBadge.BeginAnimation(OpacityProperty, fadeAnim);
+    }
+
+    private async void TriggerGuiltSkip()
+    {
+        if (_isClosing) return;
+        _isClosing = true;
+        _countdownTimer.Stop();
+
+        ApplyGuiltVisuals();
+
+        string guiltMsg = GetGuiltSkipMessage();
+        Mascot.Disappoint(guiltMsg);
+
+        RunTitle.Text = "Skipped break";
+        RunSubtitle.Text = guiltMsg;
+        RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0xEF, 0x44, 0x44));
+
+        await Task.Delay(1800);
+        ExecuteSailAway(completedNaturally: false);
+    }
+
     private void OnSkipClicked(object sender, RoutedEventArgs e)
     {
         if (_isClosing) return;
-        _countdownTimer.Stop();
         bool completed = _breakType == BreakType.LongMovementBreak && AreAllChecklistItemsCompleted();
-        SailAway(completedNaturally: completed);
+        if (completed)
+        {
+            SailAway(completedNaturally: true);
+        }
+        else
+        {
+            TriggerGuiltSkip();
+        }
     }
 
     private void OnStartBreakClicked(object sender, RoutedEventArgs e)
@@ -375,18 +517,92 @@ public partial class PillOverlayWindow : Window
     private void OnSnooze15MinClicked(object sender, RoutedEventArgs e) => Snooze(TimeSpan.FromMinutes(15));
     private void OnSnooze30MinClicked(object sender, RoutedEventArgs e) => Snooze(TimeSpan.FromMinutes(30));
 
-    private void Snooze(TimeSpan duration)
-    {
-        if (_isClosing) return;
-        _countdownTimer.Stop();
-        SailAwaySnooze(duration);
-    }
-
-    private void SailAwaySnooze(TimeSpan duration)
+    private async void Snooze(TimeSpan duration)
     {
         if (_isClosing) return;
         _isClosing = true;
+        _countdownTimer.Stop();
 
+        ApplyGuiltVisuals();
+
+        string guiltMsg = GetGuiltSnoozeMessage(duration);
+        Mascot.Disappoint(guiltMsg);
+
+        RunTitle.Text = $"Snoozed {(int)duration.TotalMinutes}m";
+        RunSubtitle.Text = guiltMsg;
+        RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0xF5, 0x9E, 0x0B));
+
+        await Task.Delay(1800);
+        ExecuteSailAwaySnooze(duration);
+    }
+
+    private void ApplyGuiltVisuals()
+    {
+        var guiltRed = new SolidColorBrush(WpfColor.FromRgb(0xEF, 0x44, 0x44));
+        var guiltBg = new SolidColorBrush(WpfColor.FromArgb(0xF0, 0x2A, 0x12, 0x15));
+        var guiltText = new SolidColorBrush(WpfColor.FromRgb(0xFC, 0xA5, 0xA5));
+
+        var borderAnim = new ColorAnimation
+        {
+            To = WpfColor.FromRgb(0xEF, 0x44, 0x44),
+            Duration = TimeSpan.FromMilliseconds(350)
+        };
+        var currentBrush = new SolidColorBrush(WpfColor.FromRgb(0x25, 0x29, 0x38));
+        PillCardBorder.BorderBrush = currentBrush;
+        currentBrush.BeginAnimation(SolidColorBrush.ColorProperty, borderAnim);
+
+        ProgressArc.Stroke = guiltRed;
+        CountdownLabel.Foreground = guiltRed;
+
+        ReactionBadge.Background = guiltBg;
+        ReactionBadge.BorderBrush = guiltRed;
+        ReactionLabel.Foreground = guiltText;
+        ReactionIcon.Fill = guiltRed;
+    }
+
+    private string GetGuiltSkipMessage()
+    {
+        if (_breakType == BreakType.LongMovementBreak)
+        {
+            string[] longSkipPhrases = new[]
+            {
+                "Your spine will remember this... 🦐",
+                "Blinky is disappointed 🦉💔",
+                "Posture status: hunched :(",
+                "Another break skipped...",
+                "Blinky sighs... 🦉💨"
+            };
+            return longSkipPhrases[_guiltRandom.Next(longSkipPhrases.Length)];
+        }
+        else
+        {
+            string[] microSkipPhrases = new[]
+            {
+                "Blinky is sad... 🥺",
+                "Eye strain +1 👓",
+                "Your eyes needed that rest...",
+                "Blinky will miss you 🦉",
+                "Don't forget to blink! 🥺"
+            };
+            return microSkipPhrases[_guiltRandom.Next(microSkipPhrases.Length)];
+        }
+    }
+
+    private string GetGuiltSnoozeMessage(TimeSpan duration)
+    {
+        string[] snoozePhrases = new[]
+        {
+            "Another 5m hunched over...",
+            "Your spine will remember this... 🦐",
+            "Blinky sighs... 🦉💨",
+            "Posture status: compressed :(",
+            "Blinky will wait for you... 🥺"
+        };
+        return snoozePhrases[_guiltRandom.Next(snoozePhrases.Length)];
+    }
+
+    private void ExecuteSailAwaySnooze(TimeSpan duration)
+    {
         var slideOut = new DoubleAnimation
         {
             From = 0,
@@ -416,7 +632,11 @@ public partial class PillOverlayWindow : Window
     {
         if (_isClosing) return;
         _isClosing = true;
+        ExecuteSailAway(completedNaturally);
+    }
 
+    private void ExecuteSailAway(bool completedNaturally)
+    {
         var slideOut = new DoubleAnimation
         {
             From = 0,
@@ -447,6 +667,49 @@ public partial class PillOverlayWindow : Window
 
         ContainerTranslate.BeginAnimation(TranslateTransform.YProperty, slideOut);
         RootContainer.BeginAnimation(OpacityProperty, fadeOut);
+    }
+
+    private void UpdateSkipHoldArc(double fraction)
+    {
+        double cx = 16;
+        double cy = 16;
+        double r = 13;
+
+        if (fraction <= 0.001)
+        {
+            SkipHoldArc.Data = null;
+            return;
+        }
+
+        if (fraction >= 0.999)
+        {
+            var fullGeom = new StreamGeometry();
+            using (var ctx = fullGeom.Open())
+            {
+                ctx.BeginFigure(new WpfPoint(cx, cy - r), true, false);
+                ctx.ArcTo(new WpfPoint(cx, cy + r), new WpfSize(r, r), 0, false, SweepDirection.Clockwise, true, false);
+                ctx.ArcTo(new WpfPoint(cx, cy - r), new WpfSize(r, r), 0, false, SweepDirection.Clockwise, true, false);
+            }
+            fullGeom.Freeze();
+            SkipHoldArc.Data = fullGeom;
+            return;
+        }
+
+        double angle = 360.0 * fraction;
+        double angleRad = (angle - 90) * Math.PI / 180.0;
+
+        double endX = cx + r * Math.Cos(angleRad);
+        double endY = cy + r * Math.Sin(angleRad);
+        bool isLargeArc = angle > 180.0;
+
+        var geom = new StreamGeometry();
+        using (var ctx = geom.Open())
+        {
+            ctx.BeginFigure(new WpfPoint(cx, cy - r), false, false);
+            ctx.ArcTo(new WpfPoint(endX, endY), new WpfSize(r, r), 0, isLargeArc, SweepDirection.Clockwise, true, false);
+        }
+        geom.Freeze();
+        SkipHoldArc.Data = geom;
     }
 
     private void UpdateProgressArc(double fraction)
