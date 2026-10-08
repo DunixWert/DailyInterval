@@ -129,6 +129,7 @@ public partial class PillOverlayWindow : Window
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
+        TriggerAmbientGreeting();
     }
 
     private static SolidColorBrush Frozen(WpfColor color)
@@ -226,6 +227,37 @@ public partial class PillOverlayWindow : Window
         if (!_isWaitingToStart)
         {
             _countdownTimer.Start();
+        }
+    }
+
+    private void TriggerAmbientGreeting()
+    {
+        var context = SystemContextDetector.GetSnapshot();
+        if (context.IsLateNight)
+        {
+            Mascot.PlayMood(MascotMood.Bloodshot, "It's late! Rest those eyes.");
+        }
+        else if (context.IsHeavyWorkload)
+        {
+            Mascot.PlayMood(MascotMood.Overworked, "Heavy workload today! Deep breath.");
+        }
+        else
+        {
+            switch (context.Period)
+            {
+                case TimePeriod.Morning:
+                    Mascot.PlayMood(MascotMood.Happy, "Good morning! Fresh stretch?");
+                    break;
+                case TimePeriod.Afternoon:
+                    Mascot.PlayMood(MascotMood.Starstruck, "Afternoon boost time!");
+                    break;
+                case TimePeriod.Evening:
+                    Mascot.PlayMood(MascotMood.Cool, "Great progress today!");
+                    break;
+                default:
+                    Mascot.PlayMood(MascotMood.Neutral, "Breathe in, breathe out.");
+                    break;
+            }
         }
     }
 
@@ -381,7 +413,7 @@ public partial class PillOverlayWindow : Window
             if (AreAllChecklistItemsCompleted())
             {
                 BtnSkip.ToolTip = "Finish break";
-                Mascot.CelebrateAllDone();
+                Mascot.PlayMood(MascotMood.Smug, "Checklist done! Absolute unit!");
 
                 if (_remainingSeconds <= 0 && !_isWaitingToStart && !_isClosing)
                 {

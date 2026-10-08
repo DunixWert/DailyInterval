@@ -33,7 +33,15 @@ public partial class SettingsWindow : Window
         [MascotMood.Judging] = "...really?",
         [MascotMood.Angry] = "Grrr!",
         [MascotMood.Sleepy] = "Zzz...",
-        [MascotMood.Dizzy] = "@_@"
+        [MascotMood.Dizzy] = "@_@",
+        [MascotMood.Bloodshot] = "Need... rest... (yawn)",
+        [MascotMood.Overworked] = "TURBO MODE ACTIVATED!",
+        [MascotMood.Caffeinated] = "I CAN SEE SOUNDS! ☕",
+        [MascotMood.Gamer] = "GG WP, time for a break!",
+        [MascotMood.Detective] = "Elementary: You need a stretch.",
+        [MascotMood.Zen] = "Breathe in... Breathe out... 🧘",
+        [MascotMood.Smug] = "Posture check. You're slouching.",
+        [MascotMood.Melting] = "Brain = Scrambled eggs 🫠"
     };
 
     private readonly AppSettings _settings;

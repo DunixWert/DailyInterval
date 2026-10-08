@@ -213,38 +213,46 @@
         <!-- Glass card -->
         <Border x:Name="PillCardBorder"
                 Margin="10,4,10,16"
-                BorderThickness="1"
+                BorderThickness="1.2"
                 CornerRadius="22">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="#F7171B28" Offset="0"/>
-                    <GradientStop Color="#F70C0F17" Offset="1"/>
+                    <GradientStop Color="#FA121626" Offset="0"/>
+                    <GradientStop Color="#F80A0D15" Offset="1"/>
                 </LinearGradientBrush>
             </Border.Background>
             <Border.BorderBrush>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="#40FFFFFF" Offset="0"/>
-                    <GradientStop Color="#0DFFFFFF" Offset="1"/>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
+                    <GradientStop Color="#60FFFFFF" Offset="0.0"/>
+                    <GradientStop Color="#2538BDF8" Offset="0.3"/>
+                    <GradientStop Color="#0DFFFFFF" Offset="0.8"/>
+                    <GradientStop Color="#1E818CF8" Offset="1.0"/>
                 </LinearGradientBrush>
             </Border.BorderBrush>
             <Border.Effect>
-                <DropShadowEffect BlurRadius="30"
-                                  ShadowDepth="6"
+                <DropShadowEffect BlurRadius="38"
+                                  ShadowDepth="7"
                                   Direction="270"
                                   Color="#000000"
-                                  Opacity="0.5"/>
+                                  Opacity="0.6"/>
             </Border.Effect>
 
             <Grid>
                 <!-- Soft accent glow behind Blinky -->
                 <Border CornerRadius="21" IsHitTestVisible="False">
                     <Border.Background>
-                        <RadialGradientBrush Center="0.1,0.15" GradientOrigin="0.1,0.15" RadiusX="0.55" RadiusY="0.9">
-                            <GradientStop x:Name="GlowStop" Color="#3338BDF8" Offset="0"/>
+                        <RadialGradientBrush Center="0.1,0.18" GradientOrigin="0.1,0.18" RadiusX="0.6" RadiusY="0.95">
+                            <GradientStop x:Name="GlowStop" Color="#3838BDF8" Offset="0"/>
+                            <GradientStop Color="#10818CF8" Offset="0.5"/>
                             <GradientStop Color="#0038BDF8" Offset="1"/>
                         </RadialGradientBrush>
                     </Border.Background>
                 </Border>
+
+                <!-- Top glass reflection highlight -->
+                <Path HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="24"
+                      Data="M 0,0 H 420 C 370,16 90,16 0,0 Z"
+                      Fill="#0AFFFFFF" IsHitTestVisible="False"/>
 
                 <StackPanel Margin="12,10,14,12">
                     <!-- Header: Mascot, Countdown Ring, Title/Reaction, Skip Button -->
@@ -265,12 +273,12 @@
 
                         <!-- Circular Countdown Ring -->
                         <Grid Grid.Column="1" Width="46" Height="46" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <Ellipse Fill="#0FFFFFFF"/>
-                            <Ellipse Stroke="#1F2536" StrokeThickness="4"/>
+                            <Ellipse Fill="#101524"/>
+                            <Ellipse Stroke="#1F2639" StrokeThickness="4"/>
 
                             <Path x:Name="ProgressArc"
                                   Stroke="{StaticResource AccentGradient}"
-                                  StrokeThickness="4"
+                                  StrokeThickness="4.2"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"/>
 
@@ -281,7 +289,8 @@
                                        FontWeight="Bold"
                                        Foreground="#F8FAFC"
                                        HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                                       VerticalAlignment="Center"
+                                       Typography.NumeralAlignment="Tabular"/>
                         </Grid>
 
                         <!-- Title, subtitle and Blinky's speech bubble -->

@@ -298,4 +298,97 @@ public class MascotTests
             microWindow.Close();
         });
     }
+
+    [Theory]
+    [InlineData(MascotMood.Bloodshot)]
+    [InlineData(MascotMood.Overworked)]
+    [InlineData(MascotMood.Caffeinated)]
+    [InlineData(MascotMood.Gamer)]
+    [InlineData(MascotMood.Detective)]
+    [InlineData(MascotMood.Zen)]
+    [InlineData(MascotMood.Smug)]
+    [InlineData(MascotMood.Melting)]
+    public void MascotControl_NewMoods_CanBePlayed(MascotMood mood)
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            string? captured = null;
+            mascot.ReactionOccurred += msg => captured = msg;
+
+            mascot.PlayMood(mood, "Testing " + mood);
+            Assert.Equal("Testing " + mood, captured);
+            Assert.Equal(mood, mascot.Mood);
+        });
+    }
+
+    [Fact]
+    public void PillOverlayWindow_LateNightContext_ShowsBloodshotGreeting()
+    {
+        RunOnSta(() =>
+        {
+            var custom = new SystemContextSnapshot(
+                Timestamp: DateTime.Now,
+                Period: TimePeriod.LateNight,
+                Hour: 23,
+                ProcessCount: 50,
+                MemoryLoadPercent: 40,
+                TotalPhysicalMemoryMb: 16384,
+                AvailablePhysicalMemoryMb: 8192,
+                IsLateNight: true,
+                IsHeavyWorkload: false
+            );
+
+            try
+            {
+                SystemContextDetector.SetOverride(custom);
+                var settings = new AppSettings();
+                var manager = new IntervalManager(settings);
+                var window = new PillOverlayWindow(manager, settings, BreakType.MicroEyeBreak);
+
+                // Window is loaded, verify Mascot mood is Bloodshot
+                Assert.Equal(MascotMood.Bloodshot, window.MascotControl.Mood);
+                window.Close();
+            }
+            finally
+            {
+                SystemContextDetector.SetOverride(null);
+            }
+        });
+    }
+
+    [Fact]
+    public void PillOverlayWindow_HeavyWorkloadContext_ShowsOverworkedGreeting()
+    {
+        RunOnSta(() =>
+        {
+            var custom = new SystemContextSnapshot(
+                Timestamp: DateTime.Now,
+                Period: TimePeriod.Afternoon,
+                Hour: 14,
+                ProcessCount: 220,
+                MemoryLoadPercent: 88,
+                TotalPhysicalMemoryMb: 16384,
+                AvailablePhysicalMemoryMb: 1024,
+                IsLateNight: false,
+                IsHeavyWorkload: true
+            );
+
+            try
+            {
+                SystemContextDetector.SetOverride(custom);
+                var settings = new AppSettings();
+                var manager = new IntervalManager(settings);
+                var window = new PillOverlayWindow(manager, settings, BreakType.MicroEyeBreak);
+
+                // Verify Mascot mood is Overworked
+                Assert.Equal(MascotMood.Overworked, window.MascotControl.Mood);
+                window.Close();
+            }
+            finally
+            {
+                SystemContextDetector.SetOverride(null);
+            }
+        });
+    }
 }

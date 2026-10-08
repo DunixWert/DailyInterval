@@ -27,7 +27,15 @@ public enum MascotMood
     Judging,
     Angry,
     Sleepy,
-    Dizzy
+    Dizzy,
+    Bloodshot,
+    Overworked,
+    Caffeinated,
+    Gamer,
+    Detective,
+    Zen,
+    Smug,
+    Melting
 }
 
 public partial class MascotControl : WpfUserControl
@@ -73,7 +81,12 @@ public partial class MascotControl : WpfUserControl
         (MascotMood.Shocked, "Boop?!"),
         (MascotMood.Starstruck, "You noticed me!"),
         (MascotMood.Love, "*happy owl noises*"),
-        (MascotMood.Happy, "Hoo hoo!")
+        (MascotMood.Happy, "Hoo hoo!"),
+        (MascotMood.Caffeinated, "BZZZT! ☕"),
+        (MascotMood.Smug, "Posture check!"),
+        (MascotMood.Gamer, "GG!"),
+        (MascotMood.Detective, "Aha! A clue!"),
+        (MascotMood.Zen, "Om... inner peace.")
     };
 
     private static readonly string[] AngryPhrases =
@@ -90,6 +103,22 @@ public partial class MascotControl : WpfUserControl
         "I see stars...",
         "Who spun the room?",
         "Blinky.exe stopped working"
+    };
+
+    private static readonly string[] BloodshotPhrases =
+    {
+        "Bro, go to sleep...",
+        "My retinas are burning...",
+        "Way past bedtime!",
+        "Just 5 more min? No."
+    };
+
+    private static readonly string[] OverworkedPhrases =
+    {
+        "CPU is melting!",
+        "So many apps open!",
+        "Turbo mode engaged!",
+        "We're locked in!"
     };
 
     private static readonly string[] RelievedPhrases =
@@ -182,15 +211,15 @@ public partial class MascotControl : WpfUserControl
     {
         Motion motion = mood switch
         {
-            MascotMood.Happy or MascotMood.Love or MascotMood.Starstruck => Motion.Hop,
-            MascotMood.Party => Motion.DoubleHop,
-            MascotMood.Cool => Motion.Nod,
-            MascotMood.Crying or MascotMood.Sleepy => Motion.Slump,
-            MascotMood.Angry or MascotMood.Shocked => Motion.Shake,
-            MascotMood.Dizzy or MascotMood.Pleading or MascotMood.Nervous => Motion.Wobble,
+            MascotMood.Happy or MascotMood.Love or MascotMood.Starstruck or MascotMood.Zen => Motion.Hop,
+            MascotMood.Party or MascotMood.Gamer => Motion.DoubleHop,
+            MascotMood.Cool or MascotMood.Smug or MascotMood.Detective => Motion.Nod,
+            MascotMood.Crying or MascotMood.Sleepy or MascotMood.Bloodshot or MascotMood.Melting => Motion.Slump,
+            MascotMood.Angry or MascotMood.Shocked or MascotMood.Overworked => Motion.Shake,
+            MascotMood.Dizzy or MascotMood.Pleading or MascotMood.Nervous or MascotMood.Caffeinated => Motion.Wobble,
             _ => Motion.None
         };
-        bool sparkles = mood is MascotMood.Party or MascotMood.Starstruck or MascotMood.Cool;
+        bool sparkles = mood is MascotMood.Party or MascotMood.Starstruck or MascotMood.Cool or MascotMood.Smug or MascotMood.Gamer or MascotMood.Zen;
         _ = PlayReactionAsync(mood, message, 1600, motion, sparkles);
     }
 
@@ -439,6 +468,80 @@ public partial class MascotControl : WpfUserControl
                     RepeatBehavior = RepeatBehavior.Forever
                 });
                 break;
+
+            case MascotMood.Bloodshot:
+                BloodshotLayer.Visibility = Visibility.Visible;
+                HalfLids.Visibility = Visibility.Visible;
+                BeakSwap(open: true);
+                SetBlush(0.2);
+                SetEars(10);
+                SetBrows(1, -10, 10, 2, 2);
+                break;
+
+            case MascotMood.Overworked:
+                TurboModeLayer.Visibility = Visibility.Visible;
+                BeakSwap(open: true);
+                SetBlush(0.35);
+                SetPupils(0.85);
+                SetBrows(1, 18, -18, 1, 1);
+                ShowEmote("!", "#EF4444");
+                Loop(RibbonFlutter, RotateTransform.AngleProperty, -8.0, 8.0, 90);
+                Loop(SweatFlyLeft, TranslateTransform.XProperty, -2.0, 2.0, 150);
+                Loop(SweatFlyRight, TranslateTransform.XProperty, -2.0, 2.0, 150);
+                Loop(SteamPuffLeft, TranslateTransform.YProperty, 0, -4, 250);
+                Loop(SteamPuffRight, TranslateTransform.YProperty, 0, -4, 250);
+                break;
+
+            case MascotMood.Caffeinated:
+                CaffeinatedLayer.Visibility = Visibility.Visible;
+                BeakSwap(open: true);
+                SetBlush(0.65);
+                SetPupils(1.2);
+                Loop(PupilsTranslate, TranslateTransform.XProperty, -1.2, 1.2, 40);
+                Loop(PupilsTranslate, TranslateTransform.YProperty, -1.0, 1.0, 40);
+                Loop(Steam1Translate, TranslateTransform.YProperty, 0, -10, 400);
+                Loop(Steam2Translate, TranslateTransform.YProperty, 0, -10, 500);
+                break;
+
+            case MascotMood.Gamer:
+                GamerLayer.Visibility = Visibility.Visible;
+                SetBlush(0.35);
+                SetBrows(1, -8, 8, -1, -1);
+                break;
+
+            case MascotMood.Detective:
+                DetectiveLayer.Visibility = Visibility.Visible;
+                HalfLids.Visibility = Visibility.Visible;
+                SetBrows(1, 4, -14, 2, -3);
+                SetBlush(0.2);
+                Animate(PupilsTranslate, TranslateTransform.XProperty, -MaxPupilOffset, 200);
+                break;
+
+            case MascotMood.Zen:
+                ZenLayer.Visibility = Visibility.Visible;
+                ShowOnly(ZenEyes);
+                SetBlush(0.5);
+                Loop(HaloHover, TranslateTransform.YProperty, -3.5, 1.5, 750);
+                Loop(ZenAuraScale, ScaleTransform.ScaleXProperty, 0.95, 1.15, 950);
+                Loop(ZenAuraScale, ScaleTransform.ScaleYProperty, 0.95, 1.15, 950);
+                break;
+
+            case MascotMood.Smug:
+                SmugLayer.Visibility = Visibility.Visible;
+                SetBlush(0.35);
+                Animate(PupilsTranslate, TranslateTransform.XProperty, MaxPupilOffset * 0.6, 200);
+                Loop(GlintScale, ScaleTransform.ScaleXProperty, 0.2, 1.3, 300);
+                Loop(GlintScale, ScaleTransform.ScaleYProperty, 0.2, 1.3, 300);
+                Loop(GlintRotate, RotateTransform.AngleProperty, 0, 180, 600);
+                break;
+
+            case MascotMood.Melting:
+                MeltingLayer.Visibility = Visibility.Visible;
+                SetBlush(0.2);
+                SetEars(14);
+                Loop(ZapScale, ScaleTransform.ScaleXProperty, 0.8, 1.25, 120);
+                Loop(ZapScale, ScaleTransform.ScaleYProperty, 0.8, 1.25, 120);
+                break;
         }
     }
 
@@ -465,6 +568,15 @@ public partial class MascotControl : WpfUserControl
         HeartsLayer.Visibility = Visibility.Collapsed;
         DizzyOrbit.Visibility = Visibility.Collapsed;
         SparklesLayer.Visibility = Visibility.Collapsed;
+        BloodshotLayer.Visibility = Visibility.Collapsed;
+        TurboModeLayer.Visibility = Visibility.Collapsed;
+        CaffeinatedLayer.Visibility = Visibility.Collapsed;
+        GamerLayer.Visibility = Visibility.Collapsed;
+        DetectiveLayer.Visibility = Visibility.Collapsed;
+        ZenLayer.Visibility = Visibility.Collapsed;
+        ZenEyes.Visibility = Visibility.Collapsed;
+        SmugLayer.Visibility = Visibility.Collapsed;
+        MeltingLayer.Visibility = Visibility.Collapsed;
         BeakSwap(open: false);
 
         Stop(LoveEyesScale, ScaleTransform.ScaleXProperty);
@@ -485,6 +597,21 @@ public partial class MascotControl : WpfUserControl
         Stop(EmoteScale, ScaleTransform.ScaleXProperty);
         Stop(EmoteScale, ScaleTransform.ScaleYProperty);
         Stop(MascotRotate, RotateTransform.AngleProperty);
+        Stop(RibbonFlutter, RotateTransform.AngleProperty);
+        Stop(SweatFlyLeft, TranslateTransform.XProperty);
+        Stop(SweatFlyRight, TranslateTransform.XProperty);
+        Stop(SteamPuffLeft, TranslateTransform.YProperty);
+        Stop(SteamPuffRight, TranslateTransform.YProperty);
+        Stop(Steam1Translate, TranslateTransform.YProperty);
+        Stop(Steam2Translate, TranslateTransform.YProperty);
+        Stop(HaloHover, TranslateTransform.YProperty);
+        Stop(ZenAuraScale, ScaleTransform.ScaleXProperty);
+        Stop(ZenAuraScale, ScaleTransform.ScaleYProperty);
+        Stop(GlintScale, ScaleTransform.ScaleXProperty);
+        Stop(GlintScale, ScaleTransform.ScaleYProperty);
+        Stop(GlintRotate, RotateTransform.AngleProperty);
+        Stop(ZapScale, ScaleTransform.ScaleXProperty);
+        Stop(ZapScale, ScaleTransform.ScaleYProperty);
         foreach (var heart in new[] { Heart1Translate, Heart2Translate, Heart3Translate })
         {
             Stop(heart, TranslateTransform.YProperty);
@@ -731,7 +858,20 @@ public partial class MascotControl : WpfUserControl
     private void OnFidgetTimerTick(object? sender, EventArgs e)
     {
         _fidgetTimer.Interval = TimeSpan.FromMilliseconds(_random.Next(5000, 11000));
-        if (_isReacting || _mood != MascotMood.Neutral) return;
+        if (_isReacting || _mood != MascotMood.Neutral || _isHoldingMood) return;
+
+        var context = SystemContextDetector.GetSnapshot();
+        if (context.IsLateNight && _random.Next(3) == 0)
+        {
+            _ = PlayReactionAsync(MascotMood.Bloodshot, Pick(BloodshotPhrases), 1400, Motion.Slump);
+            return;
+        }
+
+        if (context.IsHeavyWorkload && _random.Next(3) == 0)
+        {
+            _ = PlayReactionAsync(MascotMood.Overworked, Pick(OverworkedPhrases), 1300, Motion.Shake);
+            return;
+        }
 
         switch (_random.Next(5))
         {

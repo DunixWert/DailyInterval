@@ -288,9 +288,9 @@
         </Style>
 
         <Style x:Key="MoodChipStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Padding" Value="8,3"/>
-            <Setter Property="Margin" Value="0,0,5,5"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Padding" Value="9,4"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
             <Setter Property="Foreground" Value="#CBD5E1"/>
         </Style>
     </Window.Resources>
@@ -339,21 +339,47 @@
                     </StackPanel>
                 </Grid>
 
-                <TextBlock Text="BLINKY'S MOODS" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Margin="0,12,0,6"/>
-                <WrapPanel>
-                    <Button Content="Happy" Tag="Happy" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Love" Tag="Love" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Starstruck" Tag="Starstruck" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Cool" Tag="Cool" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Party" Tag="Party" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Shocked" Tag="Shocked" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Nervous" Tag="Nervous" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Pleading" Tag="Pleading" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Crying" Tag="Crying" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Judging" Tag="Judging" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Angry" Tag="Angry" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Sleepy" Tag="Sleepy" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
-                    <Button Content="Dizzy" Tag="Dizzy" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                <TextBlock Text="BLINKY'S MOOD STUDIO" FontSize="10.5" FontWeight="Bold" Foreground="#38BDF8" Margin="0,14,0,8"/>
+
+                <!-- Category 1: Expressive & Friendly -->
+                <TextBlock Text="EXPRESSIVE" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" Margin="0,2,0,4"/>
+                <WrapPanel Margin="0,0,0,6">
+                    <Button Content="✨ Happy" Tag="Happy" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="💖 Love" Tag="Love" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="🤩 Starstruck" Tag="Starstruck" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="🕶️ Cool" Tag="Cool" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="🎉 Party" Tag="Party" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="🥺 Pleading" Tag="Pleading" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                </WrapPanel>
+
+                <!-- Category 2: Serious & Focus -->
+                <TextBlock Text="SERIOUS &amp; FOCUS" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" Margin="0,2,0,4"/>
+                <WrapPanel Margin="0,0,0,6">
+                    <Button Content="🧐 Detective" Tag="Detective" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="🤨 Judging" Tag="Judging" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="⚡ Shocked" Tag="Shocked" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="💢 Angry" Tag="Angry" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                </WrapPanel>
+
+                <!-- Category 3: Work & Ambient Context -->
+                <TextBlock Text="WORK &amp; CONTEXT" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" Margin="0,2,0,4"/>
+                <WrapPanel Margin="0,0,0,6">
+                    <Button Content="☕ Caffeinated" Tag="Caffeinated" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="🔥 Turbo Mode" Tag="Overworked" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="🥱 Late Night" Tag="Bloodshot" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="🫠 Brain Fried" Tag="Melting" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="🧘 Zen Aura" Tag="Zen" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="💤 Sleepy" Tag="Sleepy" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                </WrapPanel>
+
+                <!-- Category 4: Meme & Playful -->
+                <TextBlock Text="MEME &amp; PLAYFUL" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" Margin="0,2,0,4"/>
+                <WrapPanel Margin="0,0,0,4">
+                    <Button Content="😏 Smug" Tag="Smug" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="🎧 Gamer RGB" Tag="Gamer" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="💫 Dizzy" Tag="Dizzy" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="💧 Nervous" Tag="Nervous" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="😭 Crying" Tag="Crying" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
                 </WrapPanel>
             </StackPanel>
         </Border>
