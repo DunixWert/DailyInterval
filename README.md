@@ -16,6 +16,7 @@ A sleek, lightweight ecosystem designed to eliminate digital eye strain and phys
 - **Zero-Dependency Harmonic Chime**: Directly synthesizes gentle, harmonic bell chords in memory for start and resolution.
 - **Smart Idle Detection**: Checks Windows user activity (`GetLastInputInfo`). Pauses countdowns if you step away for 5+ minutes so breaks aren't triggered right when you sit down.
 - **System Tray Integration**: Live tooltip countdown, quick action triggers, flexible pause options, and settings.
+- **Blinky the Break Owl**: An animated mascot with 14 moods (happy, love, starstruck, deal-with-it sunglasses, party hat, shocked, nervous, pleading, crying, judging, angry, sleepy with a snot bubble, dizzy). Blinky's eyes follow your cursor, panic while you hold the skip button, side-eye you when you open snooze, and do not appreciate being poked too many times. Try every mood from the board in Settings.
 
 ### Run Desktop App
 ```bash

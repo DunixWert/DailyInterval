@@ -47,8 +47,22 @@ public partial class PillOverlayWindow : Window
 
     private DispatcherTimer? _skipHoldTimer;
     private DateTime _skipHoldStartTime;
+    private double _skipHoldFraction;
     private const double SkipHoldDurationMs = 2000.0;
+    private const double RelievedHoldFraction = 0.3;
     private static readonly Random _guiltRandom = new();
+
+    private bool _showingGuilt;
+    private int _bubbleVersion;
+
+    private static readonly SolidColorBrush AccentBrush = Frozen(WpfColor.FromRgb(0x38, 0xBD, 0xF8));
+    private static readonly SolidColorBrush AccentBubbleBg = Frozen(WpfColor.FromRgb(0x1A, 0x2A, 0x3D));
+    private static readonly SolidColorBrush AccentBubbleText = Frozen(WpfColor.FromRgb(0xBA, 0xE6, 0xFD));
+    private static readonly SolidColorBrush GuiltRed = Frozen(WpfColor.FromRgb(0xEF, 0x44, 0x44));
+    private static readonly SolidColorBrush GuiltBubbleBg = Frozen(WpfColor.FromArgb(0xF0, 0x2A, 0x12, 0x15));
+    private static readonly SolidColorBrush GuiltBubbleText = Frozen(WpfColor.FromRgb(0xFC, 0xA5, 0xA5));
+    private static readonly SolidColorBrush SuccessGreen = Frozen(WpfColor.FromRgb(0x34, 0xD3, 0x99));
+    private static readonly SolidColorBrush MutedText = Frozen(WpfColor.FromRgb(0x94, 0xA3, 0xB8));
 
     public MascotControl MascotControl => Mascot;
     public FrameworkElement SkipContainerControl => SkipContainer;
@@ -101,6 +115,7 @@ public partial class PillOverlayWindow : Window
             }
             _checklistItems = items;
             ChecklistItemsView.ItemsSource = _checklistItems;
+            UpdateChecklistProgress();
         }
 
         _remainingSeconds = _totalSeconds;
@@ -116,27 +131,69 @@ public partial class PillOverlayWindow : Window
         Loaded += OnLoaded;
     }
 
+    private static SolidColorBrush Frozen(WpfColor color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
     private void OnMascotReaction(string message)
     {
-        ReactionLabel.Text = message;
-        ReactionBadge.Visibility = Visibility.Visible;
-        ReactionBadge.Opacity = 1.0;
+        ShowBubble(message, warning: _showingGuilt);
+    }
 
-        var fadeAnim = new DoubleAnimation
+    /// <summary>Pops Blinky's speech bubble over the subtitle, then fades it out.</summary>
+    private void ShowBubble(string message, bool warning, int visibleMs = 1500)
+    {
+        int version = ++_bubbleVersion;
+
+        SolidColorBrush accent = warning ? GuiltRed : AccentBrush;
+        ReactionLabel.Text = message;
+        ReactionBadge.Background = warning ? GuiltBubbleBg : AccentBubbleBg;
+        ReactionBadge.BorderBrush = accent;
+        ReactionTail.Fill = accent;
+        ReactionIcon.Fill = accent;
+        ReactionLabel.Foreground = warning ? GuiltBubbleText : AccentBubbleText;
+
+        ReactionBubble.Visibility = Visibility.Visible;
+
+        var pop = new DoubleAnimation
         {
-            From = 1.0,
-            To = 0.0,
-            BeginTime = TimeSpan.FromMilliseconds(1400),
-            Duration = TimeSpan.FromMilliseconds(400)
+            From = 0.6,
+            To = 1.0,
+            Duration = TimeSpan.FromMilliseconds(260),
+            EasingFunction = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut }
         };
-        fadeAnim.Completed += (s, e) =>
+        ReactionBubbleScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+        ReactionBubbleScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+
+        var bubbleFade = new DoubleAnimationUsingKeyFrames
         {
-            if (ReactionBadge.Opacity <= 0.05)
+            Duration = TimeSpan.FromMilliseconds(visibleMs + 400)
+        };
+        bubbleFade.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        bubbleFade.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(120))));
+        bubbleFade.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(visibleMs))));
+        bubbleFade.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(visibleMs + 400))));
+        bubbleFade.Completed += (s, e) =>
+        {
+            if (version == _bubbleVersion)
             {
-                ReactionBadge.Visibility = Visibility.Collapsed;
+                ReactionBubble.Visibility = Visibility.Collapsed;
             }
         };
-        ReactionBadge.BeginAnimation(OpacityProperty, fadeAnim);
+        ReactionBubble.BeginAnimation(OpacityProperty, bubbleFade);
+
+        // The subtitle steps aside while the bubble is up
+        var subtitleFade = new DoubleAnimationUsingKeyFrames
+        {
+            Duration = TimeSpan.FromMilliseconds(visibleMs + 500)
+        };
+        subtitleFade.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(100))));
+        subtitleFade.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(visibleMs + 300))));
+        subtitleFade.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(visibleMs + 500))));
+        SubtitleText.BeginAnimation(OpacityProperty, subtitleFade);
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -225,14 +282,14 @@ public partial class PillOverlayWindow : Window
             {
                 RunTitle.Text = "Eyes refreshed!";
                 RunSubtitle.Text = "Great job!";
-                RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x34, 0xD3, 0x99));
+                RunSubtitle.Foreground = SuccessGreen;
                 Mascot.CelebrateLookingDone();
             }
             else
             {
                 RunTitle.Text = "All done!";
                 RunSubtitle.Text = "Great work!";
-                RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x34, 0xD3, 0x99));
+                RunSubtitle.Foreground = SuccessGreen;
                 Mascot.CelebrateAllDone();
             }
 
@@ -259,7 +316,24 @@ public partial class PillOverlayWindow : Window
     private void ShowWaitingForChecklistUI()
     {
         RunSubtitle.Text = "Complete checklist";
-        RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x38, 0xBD, 0xF8));
+        RunSubtitle.Foreground = AccentBrush;
+    }
+
+    private void UpdateChecklistProgress()
+    {
+        if (_checklistItems == null) return;
+
+        int done = _checklistItems.Count(i => i.IsChecked);
+        int total = _checklistItems.Count;
+        ChecklistProgressLabel.Text = $"{done} / {total}";
+
+        double fraction = total == 0 ? 1.0 : (double)done / total;
+        ChecklistProgressScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation
+        {
+            To = fraction,
+            Duration = TimeSpan.FromMilliseconds(320),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
     }
 
     private void UpdateCountdownLabel()
@@ -269,12 +343,12 @@ public partial class PillOverlayWindow : Window
         {
             int mins = (int)Math.Ceiling(sec / 60.0);
             CountdownLabel.Text = $"{mins}m";
-            CountdownLabel.FontSize = 11.5;
+            CountdownLabel.FontSize = 13;
         }
         else
         {
             CountdownLabel.Text = sec.ToString();
-            CountdownLabel.FontSize = 13.5;
+            CountdownLabel.FontSize = 15;
         }
     }
 
@@ -299,6 +373,8 @@ public partial class PillOverlayWindow : Window
             }
         }
 
+        UpdateChecklistProgress();
+
         if (_breakType == BreakType.LongMovementBreak &&
             _settings.LongBreakRequireChecklistCompletion)
         {
@@ -311,7 +387,7 @@ public partial class PillOverlayWindow : Window
                 {
                     RunTitle.Text = "All done!";
                     RunSubtitle.Text = "Great work!";
-                    RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x34, 0xD3, 0x99));
+                    RunSubtitle.Foreground = SuccessGreen;
                     await Task.Delay(2200);
                     if (!_isClosing && AreAllChecklistItemsCompleted())
                     {
@@ -321,7 +397,7 @@ public partial class PillOverlayWindow : Window
                 else if (_remainingSeconds > 0)
                 {
                     RunSubtitle.Text = "All done • Resting";
-                    RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x94, 0xA3, 0xB8));
+                    RunSubtitle.Foreground = MutedText;
                 }
             }
             else
@@ -334,7 +410,7 @@ public partial class PillOverlayWindow : Window
                 else
                 {
                     RunSubtitle.Text = "Step away";
-                    RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x94, 0xA3, 0xB8));
+                    RunSubtitle.Foreground = MutedText;
                 }
             }
         }
@@ -376,7 +452,11 @@ public partial class PillOverlayWindow : Window
 
         double elapsed = (DateTime.UtcNow - _skipHoldStartTime).TotalMilliseconds;
         double fraction = Math.Clamp(elapsed / SkipHoldDurationMs, 0.0, 1.0);
+        _skipHoldFraction = fraction;
         UpdateSkipHoldArc(fraction);
+
+        // Blinky panics more the longer you hold
+        Mascot.ReactToSkipHold(fraction);
 
         if (elapsed >= SkipHoldDurationMs)
         {
@@ -388,19 +468,35 @@ public partial class PillOverlayWindow : Window
     private void OnSkipPreviewMouseUp(object sender, WpfMouseButtonEventArgs e)
     {
         if (_isClosing) return;
-        double elapsed = (DateTime.UtcNow - _skipHoldStartTime).TotalMilliseconds;
-        CancelSkipHold();
-
-        if (elapsed > 40 && elapsed < SkipHoldDurationMs)
-        {
-            FlashHoldRequirementHint();
-        }
+        EndSkipHold(showHint: true);
     }
 
     private void OnSkipMouseLeave(object sender, WpfMouseEventArgs e)
     {
         if (_isClosing) return;
+        EndSkipHold(showHint: false);
+    }
+
+    /// <summary>The user let go before the hold completed.</summary>
+    private void EndSkipHold(bool showHint)
+    {
+        if (_skipHoldTimer == null) return;
+
+        double fraction = _skipHoldFraction;
         CancelSkipHold();
+
+        if (fraction >= RelievedHoldFraction)
+        {
+            Mascot.Relieved();
+        }
+        else
+        {
+            Mascot.ReleaseMood();
+            if (showHint)
+            {
+                FlashHoldRequirementHint();
+            }
+        }
     }
 
     private void CancelSkipHold()
@@ -411,36 +507,14 @@ public partial class PillOverlayWindow : Window
             _skipHoldTimer.Tick -= OnSkipHoldTimerTick;
             _skipHoldTimer = null;
         }
+        _skipHoldFraction = 0.0;
         SkipHoldTrack.Visibility = Visibility.Collapsed;
         UpdateSkipHoldArc(0.0);
     }
 
     private void FlashHoldRequirementHint()
     {
-        ReactionLabel.Text = "Hold 2s to skip";
-        ReactionBadge.Background = new SolidColorBrush(WpfColor.FromArgb(0xF0, 0x2A, 0x12, 0x15));
-        ReactionBadge.BorderBrush = new SolidColorBrush(WpfColor.FromRgb(0xEF, 0x44, 0x44));
-        ReactionLabel.Foreground = new SolidColorBrush(WpfColor.FromRgb(0xFC, 0xA5, 0xA5));
-        ReactionIcon.Fill = new SolidColorBrush(WpfColor.FromRgb(0xEF, 0x44, 0x44));
-
-        ReactionBadge.Visibility = Visibility.Visible;
-        ReactionBadge.Opacity = 1.0;
-
-        var fadeAnim = new DoubleAnimation
-        {
-            From = 1.0,
-            To = 0.0,
-            BeginTime = TimeSpan.FromMilliseconds(1200),
-            Duration = TimeSpan.FromMilliseconds(400)
-        };
-        fadeAnim.Completed += (s, e) =>
-        {
-            if (ReactionBadge.Opacity <= 0.05)
-            {
-                ReactionBadge.Visibility = Visibility.Collapsed;
-            }
-        };
-        ReactionBadge.BeginAnimation(OpacityProperty, fadeAnim);
+        ShowBubble("Hold 2s to skip", warning: true, visibleMs: 1200);
     }
 
     private async void TriggerGuiltSkip()
@@ -456,7 +530,7 @@ public partial class PillOverlayWindow : Window
 
         RunTitle.Text = "Skipped break";
         RunSubtitle.Text = guiltMsg;
-        RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0xEF, 0x44, 0x44));
+        RunSubtitle.Foreground = GuiltRed;
 
         await Task.Delay(1800);
         ExecuteSailAway(completedNaturally: false);
@@ -483,7 +557,7 @@ public partial class PillOverlayWindow : Window
         _isWaitingToStart = false;
         ActionButtonsContainer.Visibility = Visibility.Collapsed;
         RunSubtitle.Text = "Step away";
-        RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0x94, 0xA3, 0xB8));
+        RunSubtitle.Foreground = MutedText;
 
         Mascot.Cheer("Let's stretch!");
 
@@ -504,11 +578,16 @@ public partial class PillOverlayWindow : Window
         {
             SnoozePanel.Visibility = Visibility.Collapsed;
             CaretIcon.Data = Geometry.Parse("M 2.5,7 L 6,3.5 L 9.5,7");
+            Mascot.ReleaseMood();
         }
         else
         {
             SnoozePanel.Visibility = Visibility.Visible;
             CaretIcon.Data = Geometry.Parse("M 2.5,4.5 L 6,8 L 9.5,4.5");
+
+            // Blinky side-eyes you for even considering it
+            Mascot.HoldMood(MascotMood.Judging);
+            ShowBubble("Oh, we're snoozing?", warning: false);
         }
     }
 
@@ -526,7 +605,7 @@ public partial class PillOverlayWindow : Window
         ApplyGuiltVisuals();
 
         string guiltMsg = GetGuiltSnoozeMessage(duration);
-        Mascot.Disappoint(guiltMsg);
+        Mascot.FallAsleep(guiltMsg);
 
         RunTitle.Text = $"Snoozed {(int)duration.TotalMinutes}m";
         RunSubtitle.Text = guiltMsg;
@@ -538,9 +617,7 @@ public partial class PillOverlayWindow : Window
 
     private void ApplyGuiltVisuals()
     {
-        var guiltRed = new SolidColorBrush(WpfColor.FromRgb(0xEF, 0x44, 0x44));
-        var guiltBg = new SolidColorBrush(WpfColor.FromArgb(0xF0, 0x2A, 0x12, 0x15));
-        var guiltText = new SolidColorBrush(WpfColor.FromRgb(0xFC, 0xA5, 0xA5));
+        _showingGuilt = true;
 
         var borderAnim = new ColorAnimation
         {
@@ -551,13 +628,14 @@ public partial class PillOverlayWindow : Window
         PillCardBorder.BorderBrush = currentBrush;
         currentBrush.BeginAnimation(SolidColorBrush.ColorProperty, borderAnim);
 
-        ProgressArc.Stroke = guiltRed;
-        CountdownLabel.Foreground = guiltRed;
+        GlowStop.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation
+        {
+            To = WpfColor.FromArgb(0x40, 0xEF, 0x44, 0x44),
+            Duration = TimeSpan.FromMilliseconds(350)
+        });
 
-        ReactionBadge.Background = guiltBg;
-        ReactionBadge.BorderBrush = guiltRed;
-        ReactionLabel.Foreground = guiltText;
-        ReactionIcon.Fill = guiltRed;
+        ProgressArc.Stroke = GuiltRed;
+        CountdownLabel.Foreground = GuiltRed;
     }
 
     private string GetGuiltSkipMessage()
@@ -566,11 +644,12 @@ public partial class PillOverlayWindow : Window
         {
             string[] longSkipPhrases = new[]
             {
-                "Your spine will remember this... 🦐",
-                "Blinky is disappointed 🦉💔",
-                "Posture status: hunched :(",
-                "Another break skipped...",
-                "Blinky sighs... 🦉💨"
+                "Your spine filed a complaint",
+                "Shrimp posture: unlocked",
+                "Blinky saw that.",
+                "Skipping leg day AND back day?",
+                "Your chair misses you less",
+                "Bold choice. Wrong, but bold."
             };
             return longSkipPhrases[_guiltRandom.Next(longSkipPhrases.Length)];
         }
@@ -578,11 +657,12 @@ public partial class PillOverlayWindow : Window
         {
             string[] microSkipPhrases = new[]
             {
-                "Blinky is sad... 🥺",
-                "Eye strain +1 👓",
-                "Your eyes needed that rest...",
-                "Blinky will miss you 🦉",
-                "Don't forget to blink! 🥺"
+                "Eye strain +1",
+                "Blinky will remember this.",
+                "Your eyes wanted 20 seconds...",
+                "Squint mode: activated",
+                "Fine. Stare at pixels.",
+                "Who needs eyes anyway"
             };
             return microSkipPhrases[_guiltRandom.Next(microSkipPhrases.Length)];
         }
@@ -590,13 +670,14 @@ public partial class PillOverlayWindow : Window
 
     private string GetGuiltSnoozeMessage(TimeSpan duration)
     {
+        int minutes = (int)duration.TotalMinutes;
         string[] snoozePhrases = new[]
         {
-            "Another 5m hunched over...",
-            "Your spine will remember this... 🦐",
-            "Blinky sighs... 🦉💨",
-            "Posture status: compressed :(",
-            "Blinky will wait for you... 🥺"
+            $"Another {minutes}m hunched over...",
+            "Shrimp posture: extended",
+            "Fine. Blinky naps too.",
+            "Posture status: compressed",
+            "Blinky will wait. Forever."
         };
         return snoozePhrases[_guiltRandom.Next(snoozePhrases.Length)];
     }
@@ -714,9 +795,9 @@ public partial class PillOverlayWindow : Window
 
     private void UpdateProgressArc(double fraction)
     {
-        double cx = 19;
-        double cy = 19;
-        double r = 16;
+        double cx = 23;
+        double cy = 23;
+        double r = 20;
 
         if (fraction <= 0.001)
         {

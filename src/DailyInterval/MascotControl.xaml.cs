@@ -1,369 +1,941 @@
 using System;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
+using WpfPoint = System.Windows.Point;
 using WpfUserControl = System.Windows.Controls.UserControl;
 
 namespace DailyInterval;
+
+/// <summary>Every face Blinky can pull.</summary>
+public enum MascotMood
+{
+    Neutral,
+    Happy,
+    Love,
+    Starstruck,
+    Cool,
+    Party,
+    Shocked,
+    Nervous,
+    Pleading,
+    Crying,
+    Judging,
+    Angry,
+    Sleepy,
+    Dizzy
+}
 
 public partial class MascotControl : WpfUserControl
 {
     public event Action<string>? ReactionOccurred;
 
-    private readonly DispatcherTimer _blinkTimer;
-    private readonly Random _random = new();
-    private bool _isCheering;
-    private int _cheerIndex;
+    private enum Motion { None, Hop, DoubleHop, Slump, Shake, Wobble, Nod }
 
-    private static readonly string[] CheckPhrases = new[]
+    private readonly DispatcherTimer _blinkTimer;
+    private readonly DispatcherTimer _fidgetTimer;
+    private readonly DispatcherTimer _gazeTimer;
+    private readonly Random _random = new();
+
+    private MascotMood _mood = MascotMood.Neutral;
+    private int _reactionVersion;
+    private bool _isReacting;
+    private bool _isHoldingMood;
+    private int _cheerIndex;
+    private int _pokeStreak;
+    private DateTime _lastPokeUtc = DateTime.MinValue;
+
+    private const double MaxPupilOffset = 3.6;
+    private const int PokeStreakWindowMs = 1400;
+    private const int AngryPokeThreshold = 5;
+    private const int DizzyPokeThreshold = 8;
+
+    private static readonly string[] CheckPhrases =
     {
         "Nice stretch!",
         "Great form!",
         "Feeling refreshed!",
         "Keep going!",
         "Deep breath!",
-        "Awesome work!"
+        "Awesome work!",
+        "Spine says thanks!",
+        "Absolute unit!"
+    };
+
+    private static readonly (MascotMood Mood, string Phrase)[] PokeReactions =
+    {
+        (MascotMood.Happy, "Hoo-ray!"),
+        (MascotMood.Love, "Hehe, that tickles!"),
+        (MascotMood.Shocked, "Boop?!"),
+        (MascotMood.Starstruck, "You noticed me!"),
+        (MascotMood.Love, "*happy owl noises*"),
+        (MascotMood.Happy, "Hoo hoo!")
+    };
+
+    private static readonly string[] AngryPhrases =
+    {
+        "Hey! Personal space!",
+        "One more poke...",
+        "I bite. Gently.",
+        "Not the feathers!"
+    };
+
+    private static readonly string[] DizzyPhrases =
+    {
+        "Too many pokes...",
+        "I see stars...",
+        "Who spun the room?",
+        "Blinky.exe stopped working"
+    };
+
+    private static readonly string[] RelievedPhrases =
+    {
+        "Phew!",
+        "Oh thank goodness",
+        "Good choice!",
+        "Knew you'd stay!"
     };
 
     public MascotControl()
     {
         InitializeComponent();
 
-        _blinkTimer = new DispatcherTimer();
-        _blinkTimer.Interval = TimeSpan.FromSeconds(3);
+        _blinkTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _blinkTimer.Tick += OnBlinkTimerTick;
+
+        _fidgetTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        _fidgetTimer.Tick += OnFidgetTimerTick;
+
+        _gazeTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };
+        _gazeTimer.Tick += OnGazeTimerTick;
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
 
+    public MascotMood Mood => _mood;
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         StartIdleAnimation();
         _blinkTimer.Start();
+        _fidgetTimer.Start();
+        _gazeTimer.Start();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _blinkTimer.Stop();
-    }
-
-    public void StartIdleAnimation()
-    {
-        if (_isCheering) return;
-
-        // Subtle gentle breathing / floating bob
-        var bobAnimation = new DoubleAnimation
-        {
-            From = 0.0,
-            To = -2.8,
-            Duration = TimeSpan.FromMilliseconds(1800),
-            AutoReverse = true,
-            RepeatBehavior = RepeatBehavior.Forever,
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-        };
-
-        MascotTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, bobAnimation);
-    }
-
-    private void OnBlinkTimerTick(object? sender, EventArgs e)
-    {
-        if (_isCheering) return;
-
-        // Quick natural eyelid blink
-        var blinkAnim = new DoubleAnimationUsingKeyFrames
-        {
-            Duration = TimeSpan.FromMilliseconds(160)
-        };
-        blinkAnim.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(0.0)));
-        blinkAnim.KeyFrames.Add(new LinearDoubleKeyFrame(0.1, KeyTime.FromPercent(0.5)));
-        blinkAnim.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(1.0)));
-
-        LeftPupilScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, blinkAnim);
-        RightPupilScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, blinkAnim);
-
-        // Schedule next blink with gentle jitter
-        _blinkTimer.Interval = TimeSpan.FromMilliseconds(_random.Next(2500, 5000));
+        _fidgetTimer.Stop();
+        _gazeTimer.Stop();
     }
 
     public void Cheer(string message = "Nice!")
     {
-        _ = TriggerCheerAsync(message, isBigCelebration: false);
+        _ = PlayReactionAsync(MascotMood.Happy, message, 700, Motion.Hop, sparkles: true);
     }
 
     public void CelebrateCheckItem(string? customMessage = null)
     {
         string message = customMessage ?? CheckPhrases[_cheerIndex % CheckPhrases.Length];
+        MascotMood mood = (_cheerIndex % 3) switch
+        {
+            0 => MascotMood.Happy,
+            1 => MascotMood.Starstruck,
+            _ => MascotMood.Love
+        };
         _cheerIndex++;
-        _ = TriggerCheerAsync(message, isBigCelebration: false);
+        _ = PlayReactionAsync(mood, message, 700, Motion.Hop, sparkles: true);
     }
 
     public void CelebrateLookingDone()
     {
-        _ = TriggerCheerAsync("Eyes rested!", isBigCelebration: true);
+        _ = PlayReactionAsync(MascotMood.Cool, "Eyes rested!", 1500, Motion.Nod, sparkles: true);
     }
 
     public void CelebrateAllDone()
     {
-        _ = TriggerCheerAsync("All done!", isBigCelebration: true);
+        _ = PlayReactionAsync(MascotMood.Party, "All done!", 1200, Motion.DoubleHop, sparkles: true);
     }
 
     public void Disappoint(string message = "Blinky is sad...")
     {
-        _ = TriggerDisappointmentAsync(message);
+        _ = PlayReactionAsync(MascotMood.Crying, message, 1300, Motion.Slump);
     }
 
-    public async Task TriggerDisappointmentAsync(string message)
+    public void FallAsleep(string message = "Fine. Nap time.")
     {
-        if (_isCheering) return;
-        _isCheering = true;
-        ReactionOccurred?.Invoke(message);
-
-        // Switch to sad eyes
-        NormalEyes.Visibility = Visibility.Collapsed;
-        HappyEyes.Visibility = Visibility.Collapsed;
-        SadEyes.Visibility = Visibility.Visible;
-        LeftBlush.Opacity = 0.15;
-        RightBlush.Opacity = 0.15;
-
-        // Stop idle bob & sparkles
-        SparklesLayer.Visibility = Visibility.Collapsed;
-        MascotTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, null);
-
-        // Droop wings downwards and slump body down
-        var droopWingLeft = new DoubleAnimation
-        {
-            To = 24.0,
-            Duration = TimeSpan.FromMilliseconds(320),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        var droopWingRight = new DoubleAnimation
-        {
-            To = -24.0,
-            Duration = TimeSpan.FromMilliseconds(320),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        var slumpBody = new DoubleAnimation
-        {
-            To = 3.5,
-            Duration = TimeSpan.FromMilliseconds(350),
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
-        };
-        var slumpScale = new DoubleAnimation
-        {
-            To = 0.92,
-            Duration = TimeSpan.FromMilliseconds(350),
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
-        };
-
-        LeftWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, droopWingLeft);
-        RightWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, droopWingRight);
-        MascotTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, slumpBody);
-        MascotScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, slumpScale);
-
-        // Subtle sad tremble
-        await Task.Delay(350);
-        var shudder = new DoubleAnimationUsingKeyFrames
-        {
-            Duration = TimeSpan.FromMilliseconds(350)
-        };
-        shudder.KeyFrames.Add(new LinearDoubleKeyFrame(-1.5, KeyTime.FromPercent(0.25)));
-        shudder.KeyFrames.Add(new LinearDoubleKeyFrame(1.5, KeyTime.FromPercent(0.5)));
-        shudder.KeyFrames.Add(new LinearDoubleKeyFrame(-0.8, KeyTime.FromPercent(0.75)));
-        shudder.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromPercent(1.0)));
-        MascotRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, shudder);
-
-        await Task.Delay(1300);
-
-        // Smoothly restore normal appearance
-        SadEyes.Visibility = Visibility.Collapsed;
-        NormalEyes.Visibility = Visibility.Visible;
-        LeftBlush.Opacity = 0.4;
-        RightBlush.Opacity = 0.4;
-
-        var resetWing = new DoubleAnimation { To = 0.0, Duration = TimeSpan.FromMilliseconds(300) };
-        LeftWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, resetWing);
-        RightWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, resetWing);
-        MascotScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, new DoubleAnimation { To = 1.0, Duration = TimeSpan.FromMilliseconds(300) });
-        MascotTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new DoubleAnimation { To = 0.0, Duration = TimeSpan.FromMilliseconds(300) });
-
-        _isCheering = false;
-        StartIdleAnimation();
+        _ = PlayReactionAsync(MascotMood.Sleepy, message, 1800, Motion.Slump);
     }
 
-    private async Task TriggerCheerAsync(string message, bool isBigCelebration)
+    public void Relieved()
     {
-        _isCheering = true;
-        ReactionOccurred?.Invoke(message);
+        _ = PlayReactionAsync(MascotMood.Happy, Pick(RelievedPhrases), 700, Motion.Hop);
+    }
 
-        // Switch to happy crescent eyes ^_^ and rosy blush
-        NormalEyes.Visibility = Visibility.Collapsed;
-        HappyEyes.Visibility = Visibility.Visible;
-        LeftBlush.Opacity = 0.85;
-        RightBlush.Opacity = 0.85;
-
-        // Stop idle bob
-        MascotTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, null);
-
-        // Show celebration sparkles
-        SparklesLayer.Visibility = Visibility.Visible;
-        AnimateSparkles();
-
-        if (isBigCelebration)
+    /// <summary>Plays any mood once, then returns to neutral. Used by the settings mood board.</summary>
+    public void PlayMood(MascotMood mood, string? message = null)
+    {
+        Motion motion = mood switch
         {
-            // Two joyful jumps with happy wiggle and wing flutters
-            await AnimateBigCelebrationJumpsAsync();
+            MascotMood.Happy or MascotMood.Love or MascotMood.Starstruck => Motion.Hop,
+            MascotMood.Party => Motion.DoubleHop,
+            MascotMood.Cool => Motion.Nod,
+            MascotMood.Crying or MascotMood.Sleepy => Motion.Slump,
+            MascotMood.Angry or MascotMood.Shocked => Motion.Shake,
+            MascotMood.Dizzy or MascotMood.Pleading or MascotMood.Nervous => Motion.Wobble,
+            _ => Motion.None
+        };
+        bool sparkles = mood is MascotMood.Party or MascotMood.Starstruck or MascotMood.Cool;
+        _ = PlayReactionAsync(mood, message, 1600, motion, sparkles);
+    }
+
+    /// <summary>Keeps a mood on screen until <see cref="ReleaseMood"/> or another reaction replaces it.</summary>
+    public void HoldMood(MascotMood mood)
+    {
+        if (_isHoldingMood && _mood == mood) return;
+
+        _reactionVersion++;
+        _isHoldingMood = true;
+        _isReacting = true;
+        StopIdleBob();
+        ApplyMood(mood);
+
+        if (mood is MascotMood.Pleading or MascotMood.Nervous)
+        {
+            Loop(MascotRotate, RotateTransform.AngleProperty, -1.6, 1.6, mood == MascotMood.Pleading ? 70 : 110);
+        }
+    }
+
+    public void ReleaseMood()
+    {
+        if (!_isHoldingMood) return;
+        _isHoldingMood = false;
+        _reactionVersion++;
+        ReturnToNeutral();
+    }
+
+    /// <summary>Blinky gets increasingly distressed the longer the skip button is held.</summary>
+    public void ReactToSkipHold(double progress)
+    {
+        if (progress <= 0.0)
+        {
+            ReleaseMood();
+            return;
+        }
+
+        HoldMood(progress < 0.5 ? MascotMood.Nervous : MascotMood.Pleading);
+    }
+
+    /// <summary>Handles a poke. Gentle pokes are cute; poke spam has consequences.</summary>
+    public void Poke()
+    {
+        DateTime now = DateTime.UtcNow;
+        _pokeStreak = (now - _lastPokeUtc).TotalMilliseconds < PokeStreakWindowMs ? _pokeStreak + 1 : 1;
+        _lastPokeUtc = now;
+
+        if (_pokeStreak >= DizzyPokeThreshold)
+        {
+            _pokeStreak = 0;
+            _ = PlayReactionAsync(MascotMood.Dizzy, Pick(DizzyPhrases), 2000, Motion.Wobble);
+        }
+        else if (_pokeStreak >= AngryPokeThreshold)
+        {
+            _ = PlayReactionAsync(MascotMood.Angry, Pick(AngryPhrases), 1000, Motion.Shake);
         }
         else
         {
-            // Single spring jump and wing flap
-            await AnimateSingleCheerJumpAsync();
+            var (mood, phrase) = PokeReactions[_random.Next(PokeReactions.Length)];
+            _ = PlayReactionAsync(mood, phrase, 700, mood == MascotMood.Shocked ? Motion.Shake : Motion.Hop, sparkles: mood == MascotMood.Starstruck);
+        }
+    }
+
+    private void OnMascotClicked(object sender, MouseButtonEventArgs e)
+    {
+        Poke();
+    }
+
+    private async Task PlayReactionAsync(MascotMood mood, string? message, int holdMs, Motion motion, bool sparkles = false)
+    {
+        int version = ++_reactionVersion;
+        _isReacting = true;
+        _isHoldingMood = false;
+
+        // Raised synchronously so hosts can show the speech bubble immediately
+        if (message != null)
+        {
+            ReactionOccurred?.Invoke(message);
         }
 
-        // Keep happy expression for a moment
-        await Task.Delay(isBigCelebration ? 1200 : 700);
+        StopIdleBob();
+        ApplyMood(mood);
 
-        // Smoothly restore normal appearance
-        HappyEyes.Visibility = Visibility.Collapsed;
-        NormalEyes.Visibility = Visibility.Visible;
-        LeftBlush.Opacity = 0.4;
-        RightBlush.Opacity = 0.4;
-        SparklesLayer.Visibility = Visibility.Collapsed;
+        if (sparkles)
+        {
+            SparklesLayer.Visibility = Visibility.Visible;
+            AnimateSparkles();
+        }
 
-        _isCheering = false;
+        await PlayMotionAsync(motion);
+        await Task.Delay(holdMs);
+
+        if (version != _reactionVersion) return;
+        ReturnToNeutral();
+    }
+
+    private void ReturnToNeutral()
+    {
+        _isReacting = false;
+        ApplyMood(MascotMood.Neutral);
+        ResetPose();
         StartIdleAnimation();
     }
 
-    private async Task AnimateSingleCheerJumpAsync()
+    private void ApplyMood(MascotMood mood)
     {
-        // Jump Y
-        var jumpAnim = new DoubleAnimationUsingKeyFrames
-        {
-            Duration = TimeSpan.FromMilliseconds(450)
-        };
-        jumpAnim.KeyFrames.Add(new SplineDoubleKeyFrame(0.0, KeyTime.FromPercent(0.0)));
-        jumpAnim.KeyFrames.Add(new SplineDoubleKeyFrame(-9.0, KeyTime.FromPercent(0.35), new KeySpline(0.2, 0.8, 0.4, 1.0)));
-        jumpAnim.KeyFrames.Add(new SplineDoubleKeyFrame(0.0, KeyTime.FromPercent(1.0), new KeySpline(0.6, 0.0, 0.9, 0.6)));
+        _mood = mood;
+        ResetFace();
 
-        // Squash and stretch scale
-        var scaleYAnim = new DoubleAnimationUsingKeyFrames
+        switch (mood)
         {
-            Duration = TimeSpan.FromMilliseconds(450)
-        };
-        scaleYAnim.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(0.0)));
-        scaleYAnim.KeyFrames.Add(new LinearDoubleKeyFrame(1.15, KeyTime.FromPercent(0.35)));
-        scaleYAnim.KeyFrames.Add(new LinearDoubleKeyFrame(0.92, KeyTime.FromPercent(0.75)));
-        scaleYAnim.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(1.0)));
+            case MascotMood.Neutral:
+                break;
 
-        // Wings flap up
-        var wingLeftAnim = new DoubleAnimation
-        {
-            From = 0.0,
-            To = -28.0,
-            Duration = TimeSpan.FromMilliseconds(200),
-            AutoReverse = true,
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
-        };
-        var wingRightAnim = new DoubleAnimation
-        {
-            From = 0.0,
-            To = 28.0,
-            Duration = TimeSpan.FromMilliseconds(200),
-            AutoReverse = true,
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
-        };
+            case MascotMood.Happy:
+                ShowOnly(HappyEyes);
+                BeakSwap(open: true);
+                SetBlush(0.85);
+                break;
 
-        MascotTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, jumpAnim);
-        MascotScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, scaleYAnim);
-        LeftWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, wingLeftAnim);
-        RightWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, wingRightAnim);
+            case MascotMood.Love:
+                ShowOnly(LoveEyes);
+                SetBlush(0.95);
+                Loop(LoveEyesScale, ScaleTransform.ScaleXProperty, 1.0, 1.14, 260);
+                Loop(LoveEyesScale, ScaleTransform.ScaleYProperty, 1.0, 1.14, 260);
+                HeartsLayer.Visibility = Visibility.Visible;
+                FloatUp(Heart1Translate, Heart1, 0);
+                FloatUp(Heart2Translate, Heart2, 350);
+                FloatUp(Heart3Translate, Heart3, 700);
+                break;
 
-        await Task.Delay(450);
+            case MascotMood.Starstruck:
+                ShowOnly(StarEyes);
+                BeakSwap(open: true);
+                SetBlush(0.8);
+                Loop(StarEyesScale, ScaleTransform.ScaleXProperty, 0.92, 1.12, 220);
+                Loop(StarEyesScale, ScaleTransform.ScaleYProperty, 0.92, 1.12, 220);
+                break;
+
+            case MascotMood.Cool:
+                Sunglasses.Visibility = Visibility.Visible;
+                SetBlush(0.2);
+                var drop = new DoubleAnimation
+                {
+                    From = -60,
+                    To = 0,
+                    Duration = TimeSpan.FromMilliseconds(520),
+                    EasingFunction = new BounceEase { Bounces = 2, Bounciness = 3, EasingMode = EasingMode.EaseOut }
+                };
+                SunglassesTranslate.BeginAnimation(TranslateTransform.YProperty, drop);
+                break;
+
+            case MascotMood.Party:
+                ShowOnly(HappyEyes);
+                BeakSwap(open: true);
+                SetBlush(0.9);
+                PartyHat.Visibility = Visibility.Visible;
+                var pop = new DoubleAnimation
+                {
+                    From = 0,
+                    To = 1,
+                    Duration = TimeSpan.FromMilliseconds(380),
+                    EasingFunction = new BackEase { Amplitude = 0.6, EasingMode = EasingMode.EaseOut }
+                };
+                PartyHatScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+                PartyHatScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+                break;
+
+            case MascotMood.Shocked:
+                SetPupils(0.42);
+                BeakSwap(open: true);
+                SetBrows(1, -12, 12, -4, -4);
+                SetEars(-14);
+                ShowEmote("!", "#FBBF24");
+                break;
+
+            case MascotMood.Nervous:
+                SetPupils(0.75);
+                SetBrows(1, -16, 16, 0, 0);
+                SetBlush(0.2);
+                SweatDrop.Visibility = Visibility.Visible;
+                Loop(SweatDropTranslate, TranslateTransform.YProperty, 0, 4, 420);
+                Loop(PupilsTranslate, TranslateTransform.XProperty, -0.9, 0.9, 60);
+                break;
+
+            case MascotMood.Pleading:
+                SetPupils(1.32);
+                PleadingShine.Visibility = Visibility.Visible;
+                SetBrows(1, -20, 20, 1, 1);
+                SetBlush(0.7);
+                SetEars(10);
+                Loop(PupilsTranslate, TranslateTransform.YProperty, 0.6, 1.4, 140);
+                break;
+
+            case MascotMood.Crying:
+                ShowOnly(SadEyes);
+                BeakSwap(open: true);
+                SetBrows(1, -18, 18, 1, 1);
+                SetBlush(0.25);
+                SetEars(16);
+                TearStreams.Visibility = Visibility.Visible;
+                Loop(TearStreams, OpacityProperty, 0.6, 1.0, 180);
+                Loop(TearStreamsScale, ScaleTransform.ScaleYProperty, 0.92, 1.06, 180);
+                break;
+
+            case MascotMood.Judging:
+                HalfLids.Visibility = Visibility.Visible;
+                SetBrows(1, 0, -10, 3, -4);
+                SetBlush(0.15);
+                Animate(PupilsTranslate, TranslateTransform.XProperty, -MaxPupilOffset, 220);
+                Animate(PupilsTranslate, TranslateTransform.YProperty, 1.5, 220);
+                break;
+
+            case MascotMood.Angry:
+                SetPupils(0.8);
+                SetBrows(1, 22, -22, 2, 2);
+                SetBlush(0.9);
+                AngerMark.Visibility = Visibility.Visible;
+                Loop(AngerMarkScale, ScaleTransform.ScaleXProperty, 0.85, 1.2, 160);
+                Loop(AngerMarkScale, ScaleTransform.ScaleYProperty, 0.85, 1.2, 160);
+                break;
+
+            case MascotMood.Sleepy:
+                ShowOnly(ClosedEyes);
+                SetBlush(0.5);
+                SetEars(12);
+                SleepZs.Visibility = Visibility.Visible;
+                FadeLoop(SleepZ1, 0);
+                FadeLoop(SleepZ2, 300);
+                FadeLoop(SleepZ3, 600);
+                SnotBubble.Visibility = Visibility.Visible;
+                Loop(SnotBubbleScale, ScaleTransform.ScaleXProperty, 0.5, 1.7, 900);
+                Loop(SnotBubbleScale, ScaleTransform.ScaleYProperty, 0.5, 1.7, 900);
+                break;
+
+            case MascotMood.Dizzy:
+                ShowOnly(DizzyEyes);
+                BeakSwap(open: true);
+                SetBlush(0.3);
+                DizzyOrbit.Visibility = Visibility.Visible;
+                DizzyOrbitRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation
+                {
+                    From = 0,
+                    To = 360,
+                    Duration = TimeSpan.FromMilliseconds(900),
+                    RepeatBehavior = RepeatBehavior.Forever
+                });
+                break;
+        }
     }
 
-    private async Task AnimateBigCelebrationJumpsAsync()
+    /// <summary>Hides every prop and stops every looping face animation.</summary>
+    private void ResetFace()
     {
-        // Two consecutive jumps with slight rotation wiggle
-        for (int i = 0; i < 2; i++)
+        EyesOpen.Visibility = Visibility.Visible;
+        HappyEyes.Visibility = Visibility.Collapsed;
+        ClosedEyes.Visibility = Visibility.Collapsed;
+        SadEyes.Visibility = Visibility.Collapsed;
+        DizzyEyes.Visibility = Visibility.Collapsed;
+        LoveEyes.Visibility = Visibility.Collapsed;
+        StarEyes.Visibility = Visibility.Collapsed;
+        HalfLids.Visibility = Visibility.Collapsed;
+        PleadingShine.Visibility = Visibility.Collapsed;
+        TearStreams.Visibility = Visibility.Collapsed;
+        Sunglasses.Visibility = Visibility.Collapsed;
+        PartyHat.Visibility = Visibility.Collapsed;
+        SweatDrop.Visibility = Visibility.Collapsed;
+        AngerMark.Visibility = Visibility.Collapsed;
+        EmoteText.Visibility = Visibility.Collapsed;
+        SleepZs.Visibility = Visibility.Collapsed;
+        SnotBubble.Visibility = Visibility.Collapsed;
+        HeartsLayer.Visibility = Visibility.Collapsed;
+        DizzyOrbit.Visibility = Visibility.Collapsed;
+        SparklesLayer.Visibility = Visibility.Collapsed;
+        BeakSwap(open: false);
+
+        Stop(LoveEyesScale, ScaleTransform.ScaleXProperty);
+        Stop(LoveEyesScale, ScaleTransform.ScaleYProperty);
+        Stop(StarEyesScale, ScaleTransform.ScaleXProperty);
+        Stop(StarEyesScale, ScaleTransform.ScaleYProperty);
+        Stop(TearStreams, OpacityProperty);
+        Stop(TearStreamsScale, ScaleTransform.ScaleYProperty);
+        Stop(SweatDropTranslate, TranslateTransform.YProperty);
+        Stop(AngerMarkScale, ScaleTransform.ScaleXProperty);
+        Stop(AngerMarkScale, ScaleTransform.ScaleYProperty);
+        Stop(SnotBubbleScale, ScaleTransform.ScaleXProperty);
+        Stop(SnotBubbleScale, ScaleTransform.ScaleYProperty);
+        Stop(DizzyOrbitRotate, RotateTransform.AngleProperty);
+        Stop(PupilsTranslate, TranslateTransform.XProperty);
+        Stop(PupilsTranslate, TranslateTransform.YProperty);
+        Stop(EyesBlinkScale, ScaleTransform.ScaleYProperty);
+        Stop(EmoteScale, ScaleTransform.ScaleXProperty);
+        Stop(EmoteScale, ScaleTransform.ScaleYProperty);
+        Stop(MascotRotate, RotateTransform.AngleProperty);
+        foreach (var heart in new[] { Heart1Translate, Heart2Translate, Heart3Translate })
         {
-            var jumpAnim = new DoubleAnimationUsingKeyFrames
-            {
-                Duration = TimeSpan.FromMilliseconds(400)
-            };
-            jumpAnim.KeyFrames.Add(new SplineDoubleKeyFrame(0.0, KeyTime.FromPercent(0.0)));
-            jumpAnim.KeyFrames.Add(new SplineDoubleKeyFrame(-12.0, KeyTime.FromPercent(0.35), new KeySpline(0.2, 0.8, 0.4, 1.0)));
-            jumpAnim.KeyFrames.Add(new SplineDoubleKeyFrame(0.0, KeyTime.FromPercent(1.0), new KeySpline(0.6, 0.0, 0.9, 0.6)));
-
-            var wiggleAnim = new DoubleAnimation
-            {
-                From = i == 0 ? -6.0 : 6.0,
-                To = 0.0,
-                Duration = TimeSpan.FromMilliseconds(400),
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
-            };
-
-            var wingLeftAnim = new DoubleAnimation
-            {
-                From = 0.0,
-                To = -35.0,
-                Duration = TimeSpan.FromMilliseconds(180),
-                AutoReverse = true
-            };
-            var wingRightAnim = new DoubleAnimation
-            {
-                From = 0.0,
-                To = 35.0,
-                Duration = TimeSpan.FromMilliseconds(180),
-                AutoReverse = true
-            };
-
-            MascotTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, jumpAnim);
-            MascotRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, wiggleAnim);
-            LeftWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, wingLeftAnim);
-            RightWingRotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, wingRightAnim);
-
-            await Task.Delay(380);
+            Stop(heart, TranslateTransform.YProperty);
         }
+        foreach (var z in new UIElement[] { SleepZ1, SleepZ2, SleepZ3, Heart1, Heart2, Heart3 })
+        {
+            Stop(z, OpacityProperty);
+        }
+
+        SetPupils(1.0);
+        SetBrows(0, 0, 0, 0, 0);
+        SetEars(0);
+        SetBlush(0.45);
+    }
+
+    private void ShowOnly(UIElement eyes)
+    {
+        EyesOpen.Visibility = Visibility.Collapsed;
+        eyes.Visibility = Visibility.Visible;
+    }
+
+    private void BeakSwap(bool open)
+    {
+        BeakOpen.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        BeakClosed.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void SetBlush(double opacity)
+    {
+        Animate(LeftBlush, OpacityProperty, opacity, 200);
+        Animate(RightBlush, OpacityProperty, opacity, 200);
+    }
+
+    private void SetPupils(double scale)
+    {
+        Animate(LeftPupilScale, ScaleTransform.ScaleXProperty, scale, 160);
+        Animate(LeftPupilScale, ScaleTransform.ScaleYProperty, scale, 160);
+        Animate(RightPupilScale, ScaleTransform.ScaleXProperty, scale, 160);
+        Animate(RightPupilScale, ScaleTransform.ScaleYProperty, scale, 160);
+    }
+
+    private void SetBrows(double opacity, double leftAngle, double rightAngle, double leftY, double rightY)
+    {
+        Animate(Brows, OpacityProperty, opacity, 140);
+        Animate(LeftBrowRotate, RotateTransform.AngleProperty, leftAngle, 160);
+        Animate(RightBrowRotate, RotateTransform.AngleProperty, rightAngle, 160);
+        Animate(LeftBrowTranslate, TranslateTransform.YProperty, leftY, 160);
+        Animate(RightBrowTranslate, TranslateTransform.YProperty, rightY, 160);
+    }
+
+    /// <summary>Negative perks the ears up and out, positive droops them.</summary>
+    private void SetEars(double droop)
+    {
+        Animate(LeftEarRotate, RotateTransform.AngleProperty, -droop, 180);
+        Animate(RightEarRotate, RotateTransform.AngleProperty, droop, 180);
+    }
+
+    private void ShowEmote(string glyph, string hexColor)
+    {
+        EmoteText.Text = glyph;
+        EmoteText.Foreground = (SolidColorBrush)new BrushConverter().ConvertFromString(hexColor)!;
+        EmoteText.Visibility = Visibility.Visible;
+        var pop = new DoubleAnimation
+        {
+            From = 0.2,
+            To = 1.0,
+            Duration = TimeSpan.FromMilliseconds(260),
+            EasingFunction = new BackEase { Amplitude = 0.8, EasingMode = EasingMode.EaseOut }
+        };
+        EmoteScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+        EmoteScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+    }
+
+    private async Task PlayMotionAsync(Motion motion)
+    {
+        switch (motion)
+        {
+            case Motion.Hop:
+                await HopAsync(height: 10, durationMs: 450, wingFlap: 30);
+                break;
+
+            case Motion.DoubleHop:
+                for (int i = 0; i < 2; i++)
+                {
+                    MascotRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation
+                    {
+                        From = i == 0 ? -7.0 : 7.0,
+                        To = 0.0,
+                        Duration = TimeSpan.FromMilliseconds(400),
+                        EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
+                    });
+                    await HopAsync(height: 14, durationMs: 400, wingFlap: 40);
+                }
+                break;
+
+            case Motion.Nod:
+                await HopAsync(height: 4, durationMs: 320, wingFlap: 0);
+                Animate(MascotRotate, RotateTransform.AngleProperty, -5, 220);
+                FlapWings(raise: 18, durationMs: 220, autoReverse: false);
+                break;
+
+            case Motion.Slump:
+                Animate(LeftWingRotate, RotateTransform.AngleProperty, -12, 320);
+                Animate(RightWingRotate, RotateTransform.AngleProperty, 12, 320);
+                Animate(MascotTranslate, TranslateTransform.YProperty, 3.5, 360);
+                Animate(MascotScale, ScaleTransform.ScaleYProperty, 0.92, 360);
+                Animate(MascotScale, ScaleTransform.ScaleXProperty, 1.04, 360);
+                await Task.Delay(360);
+                var shudder = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(360) };
+                shudder.KeyFrames.Add(new LinearDoubleKeyFrame(-2.0, KeyTime.FromPercent(0.25)));
+                shudder.KeyFrames.Add(new LinearDoubleKeyFrame(2.0, KeyTime.FromPercent(0.5)));
+                shudder.KeyFrames.Add(new LinearDoubleKeyFrame(-1.0, KeyTime.FromPercent(0.75)));
+                shudder.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromPercent(1.0)));
+                MascotRotate.BeginAnimation(RotateTransform.AngleProperty, shudder);
+                break;
+
+            case Motion.Shake:
+                var shake = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(420) };
+                double[] offsets = { -3, 3, -3, 2.5, -2, 1.5, 0 };
+                for (int i = 0; i < offsets.Length; i++)
+                {
+                    shake.KeyFrames.Add(new LinearDoubleKeyFrame(offsets[i], KeyTime.FromPercent((i + 1) / (double)offsets.Length)));
+                }
+                MascotTranslate.BeginAnimation(TranslateTransform.XProperty, shake);
+                FlapWings(raise: 35, durationMs: 120, autoReverse: true);
+                await Task.Delay(420);
+                break;
+
+            case Motion.Wobble:
+                Loop(MascotRotate, RotateTransform.AngleProperty, -8, 8, 260);
+                await Task.Delay(260);
+                break;
+        }
+    }
+
+    private async Task HopAsync(double height, int durationMs, double wingFlap)
+    {
+        var jump = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(durationMs) };
+        jump.KeyFrames.Add(new SplineDoubleKeyFrame(0.0, KeyTime.FromPercent(0.0)));
+        jump.KeyFrames.Add(new SplineDoubleKeyFrame(-height, KeyTime.FromPercent(0.38), new KeySpline(0.2, 0.8, 0.4, 1.0)));
+        jump.KeyFrames.Add(new SplineDoubleKeyFrame(0.0, KeyTime.FromPercent(1.0), new KeySpline(0.6, 0.0, 0.9, 0.6)));
+
+        // Squash before take-off, stretch in the air, squash on landing
+        var squashY = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(durationMs) };
+        squashY.KeyFrames.Add(new LinearDoubleKeyFrame(0.9, KeyTime.FromPercent(0.08)));
+        squashY.KeyFrames.Add(new LinearDoubleKeyFrame(1.12, KeyTime.FromPercent(0.38)));
+        squashY.KeyFrames.Add(new LinearDoubleKeyFrame(0.88, KeyTime.FromPercent(0.85)));
+        squashY.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(1.0)));
+
+        var squashX = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(durationMs) };
+        squashX.KeyFrames.Add(new LinearDoubleKeyFrame(1.08, KeyTime.FromPercent(0.08)));
+        squashX.KeyFrames.Add(new LinearDoubleKeyFrame(0.94, KeyTime.FromPercent(0.38)));
+        squashX.KeyFrames.Add(new LinearDoubleKeyFrame(1.1, KeyTime.FromPercent(0.85)));
+        squashX.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(1.0)));
+
+        // Shadow shrinks while airborne
+        var shadow = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(durationMs) };
+        shadow.KeyFrames.Add(new LinearDoubleKeyFrame(1.0 - height / 30.0, KeyTime.FromPercent(0.38)));
+        shadow.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(1.0)));
+
+        MascotTranslate.BeginAnimation(TranslateTransform.YProperty, jump);
+        MascotScale.BeginAnimation(ScaleTransform.ScaleYProperty, squashY);
+        MascotScale.BeginAnimation(ScaleTransform.ScaleXProperty, squashX);
+        ShadowScale.BeginAnimation(ScaleTransform.ScaleXProperty, shadow);
+
+        if (wingFlap > 0)
+        {
+            FlapWings(wingFlap, durationMs / 2, autoReverse: true);
+        }
+
+        await Task.Delay(durationMs);
+    }
+
+    /// <summary>Positive raise lifts both wings outward.</summary>
+    private void FlapWings(double raise, int durationMs, bool autoReverse)
+    {
+        LeftWingRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation
+        {
+            To = raise,
+            Duration = TimeSpan.FromMilliseconds(durationMs),
+            AutoReverse = autoReverse,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
+        });
+        RightWingRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation
+        {
+            To = -raise,
+            Duration = TimeSpan.FromMilliseconds(durationMs),
+            AutoReverse = autoReverse,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
+        });
+    }
+
+    private void ResetPose()
+    {
+        Animate(LeftWingRotate, RotateTransform.AngleProperty, 0, 260);
+        Animate(RightWingRotate, RotateTransform.AngleProperty, 0, 260);
+        Animate(MascotRotate, RotateTransform.AngleProperty, 0, 260);
+        Animate(MascotScale, ScaleTransform.ScaleXProperty, 1, 260);
+        Animate(MascotScale, ScaleTransform.ScaleYProperty, 1, 260);
+        Animate(MascotTranslate, TranslateTransform.XProperty, 0, 260);
+        Stop(ShadowScale, ScaleTransform.ScaleXProperty);
+    }
+
+    public void StartIdleAnimation()
+    {
+        if (_isReacting) return;
+
+        // Gentle floating bob
+        MascotTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
+        {
+            From = 0.0,
+            To = -3.0,
+            Duration = TimeSpan.FromMilliseconds(1800),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        });
+    }
+
+    private void StopIdleBob()
+    {
+        MascotTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+    }
+
+    private void OnBlinkTimerTick(object? sender, EventArgs e)
+    {
+        _blinkTimer.Interval = TimeSpan.FromMilliseconds(_random.Next(2400, 5200));
+        if (_isReacting || EyesOpen.Visibility != Visibility.Visible) return;
+
+        var blink = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(170) };
+        blink.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(0.0)));
+        blink.KeyFrames.Add(new LinearDoubleKeyFrame(0.08, KeyTime.FromPercent(0.5)));
+        blink.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(1.0)));
+
+        // Occasionally a cheeky double blink
+        if (_random.Next(5) == 0)
+        {
+            blink.RepeatBehavior = new RepeatBehavior(2);
+        }
+
+        EyesBlinkScale.BeginAnimation(ScaleTransform.ScaleYProperty, blink);
+    }
+
+    private void OnFidgetTimerTick(object? sender, EventArgs e)
+    {
+        _fidgetTimer.Interval = TimeSpan.FromMilliseconds(_random.Next(5000, 11000));
+        if (_isReacting || _mood != MascotMood.Neutral) return;
+
+        switch (_random.Next(5))
+        {
+            case 0: // curious head tilt
+                MascotRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation
+                {
+                    To = _random.Next(2) == 0 ? -9 : 9,
+                    Duration = TimeSpan.FromMilliseconds(260),
+                    AutoReverse = true,
+                    BeginTime = TimeSpan.Zero,
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+                });
+                break;
+
+            case 1: // little wave
+                RightWingRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation
+                {
+                    From = 0,
+                    To = -55,
+                    Duration = TimeSpan.FromMilliseconds(150),
+                    AutoReverse = true,
+                    RepeatBehavior = new RepeatBehavior(3)
+                });
+                break;
+
+            case 2: // ear wiggle
+                LeftEarRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation
+                {
+                    From = 0,
+                    To = -12,
+                    Duration = TimeSpan.FromMilliseconds(90),
+                    AutoReverse = true,
+                    RepeatBehavior = new RepeatBehavior(2)
+                });
+                RightEarRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation
+                {
+                    From = 0,
+                    To = 12,
+                    BeginTime = TimeSpan.FromMilliseconds(90),
+                    Duration = TimeSpan.FromMilliseconds(90),
+                    AutoReverse = true,
+                    RepeatBehavior = new RepeatBehavior(2)
+                });
+                break;
+
+            case 3: // tiny happy hop
+                _ = HopAsync(height: 5, durationMs: 340, wingFlap: 14);
+                break;
+
+            case 4:
+                _ = YawnAsync();
+                break;
+        }
+    }
+
+    private async Task YawnAsync()
+    {
+        int version = ++_reactionVersion;
+        _isReacting = true;
+
+        ShowOnly(ClosedEyes);
+        BeakSwap(open: true);
+        FlapWings(raise: 26, durationMs: 380, autoReverse: false);
+        Animate(MascotScale, ScaleTransform.ScaleYProperty, 1.06, 380);
+
+        await Task.Delay(1100);
+        if (version != _reactionVersion) return;
+        ReturnToNeutral();
+    }
+
+    /// <summary>Blinky's eyes follow the mouse cursor around the screen.</summary>
+    private void OnGazeTimerTick(object? sender, EventArgs e)
+    {
+        if (_isReacting || _mood != MascotMood.Neutral || !IsVisible) return;
+        if (PresentationSource.FromVisual(this) == null) return;
+
+        WpfPoint eyes;
+        try
+        {
+            eyes = PointToScreen(new WpfPoint(ActualWidth / 2, ActualHeight * 0.44));
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        var cursor = System.Windows.Forms.Cursor.Position;
+        double dx = cursor.X - eyes.X;
+        double dy = cursor.Y - eyes.Y;
+        double distance = Math.Sqrt(dx * dx + dy * dy);
+
+        double targetX = 0, targetY = 0;
+        if (distance > 1)
+        {
+            double reach = Math.Min(1.0, distance / 140.0) * MaxPupilOffset;
+            targetX = dx / distance * reach;
+            targetY = dy / distance * reach * 0.8;
+        }
+
+        // Ease toward the target so the eyes glide instead of snapping
+        PupilsTranslate.X += (targetX - PupilsTranslate.X) * 0.35;
+        PupilsTranslate.Y += (targetY - PupilsTranslate.Y) * 0.35;
     }
 
     private void AnimateSparkles()
     {
-        void AnimateStar(System.Windows.Media.ScaleTransform scale, System.Windows.Media.RotateTransform rotate, int delayMs)
+        void AnimateStar(ScaleTransform scale, RotateTransform rotate, int delayMs)
         {
             var scaleAnim = new DoubleAnimationUsingKeyFrames
             {
                 BeginTime = TimeSpan.FromMilliseconds(delayMs),
-                Duration = TimeSpan.FromMilliseconds(650)
+                Duration = TimeSpan.FromMilliseconds(700),
+                RepeatBehavior = new RepeatBehavior(2)
             };
             scaleAnim.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromPercent(0.0)));
-            scaleAnim.KeyFrames.Add(new LinearDoubleKeyFrame(1.2, KeyTime.FromPercent(0.4)));
+            scaleAnim.KeyFrames.Add(new LinearDoubleKeyFrame(1.25, KeyTime.FromPercent(0.4)));
             scaleAnim.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromPercent(1.0)));
 
             var rotateAnim = new DoubleAnimation
             {
                 BeginTime = TimeSpan.FromMilliseconds(delayMs),
                 From = 0.0,
-                To = 90.0,
-                Duration = TimeSpan.FromMilliseconds(650)
+                To = 120.0,
+                Duration = TimeSpan.FromMilliseconds(700),
+                RepeatBehavior = new RepeatBehavior(2)
             };
 
-            scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, scaleAnim);
-            scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, scaleAnim);
-            rotate.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, rotateAnim);
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim);
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim);
+            rotate.BeginAnimation(RotateTransform.AngleProperty, rotateAnim);
         }
 
         AnimateStar(Star1Scale, Star1Rotate, 0);
-        AnimateStar(Star2Scale, Star2Rotate, 100);
-        AnimateStar(Star3Scale, Star3Rotate, 50);
+        AnimateStar(Star2Scale, Star2Rotate, 120);
+        AnimateStar(Star3Scale, Star3Rotate, 60);
     }
 
-    private void OnMascotClicked(object sender, MouseButtonEventArgs e)
+    private static void FloatUp(TranslateTransform translate, UIElement element, int delayMs)
     {
-        if (_isCheering) return;
-        Cheer("Hoo-ray!");
+        var rise = new DoubleAnimation
+        {
+            From = 0,
+            To = -16,
+            BeginTime = TimeSpan.FromMilliseconds(delayMs),
+            Duration = TimeSpan.FromMilliseconds(1000),
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+        var fade = new DoubleAnimationUsingKeyFrames
+        {
+            BeginTime = TimeSpan.FromMilliseconds(delayMs),
+            Duration = TimeSpan.FromMilliseconds(1000),
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromPercent(0.0)));
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(0.2)));
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromPercent(1.0)));
+
+        element.Opacity = 0;
+        translate.BeginAnimation(TranslateTransform.YProperty, rise);
+        element.BeginAnimation(OpacityProperty, fade);
     }
+
+    private static void FadeLoop(UIElement element, int delayMs)
+    {
+        var fade = new DoubleAnimationUsingKeyFrames
+        {
+            BeginTime = TimeSpan.FromMilliseconds(delayMs),
+            Duration = TimeSpan.FromMilliseconds(1200),
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromPercent(0.0)));
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromPercent(0.3)));
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromPercent(1.0)));
+        element.Opacity = 0;
+        element.BeginAnimation(OpacityProperty, fade);
+    }
+
+    private static void Animate(IAnimatable target, DependencyProperty property, double to, int durationMs)
+    {
+        target.BeginAnimation(property, new DoubleAnimation
+        {
+            To = to,
+            Duration = TimeSpan.FromMilliseconds(durationMs),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        });
+    }
+
+    private static void Loop(IAnimatable target, DependencyProperty property, double from, double to, int durationMs)
+    {
+        target.BeginAnimation(property, new DoubleAnimation
+        {
+            From = from,
+            To = to,
+            Duration = TimeSpan.FromMilliseconds(durationMs),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        });
+    }
+
+    private static void Stop(IAnimatable target, DependencyProperty property)
+    {
+        target.BeginAnimation(property, null);
+    }
+
+    private string Pick(string[] options) => options[_random.Next(options.Length)];
 }

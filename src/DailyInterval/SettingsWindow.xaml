@@ -3,169 +3,481 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:DailyInterval"
         Title="DailyInterval Settings"
-        Height="590" Width="470"
+        Height="740" Width="500"
         WindowStartupLocation="CenterScreen"
-        Background="#181A20"
+        Background="#0F1117"
         Foreground="#F8FAFC"
         FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif"
         ResizeMode="NoResize"
+        UseLayoutRounding="True"
         ShowInTaskbar="True">
 
     <Window.Resources>
+        <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#38BDF8" Offset="0"/>
+            <GradientStop Color="#818CF8" Offset="1"/>
+        </LinearGradientBrush>
+
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="#F8FAFC"/>
         </Style>
 
-        <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#22252E"/>
-            <Setter Property="Foreground" Value="#F8FAFC"/>
-            <Setter Property="BorderBrush" Value="#383D4D"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="9,5"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Style x:Key="CaptionText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#7C8799"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Margin" Value="0,1,0,0"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
 
-        <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#F8FAFC"/>
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#E2E8F0"/>
             <Setter Property="FontSize" Value="13.5"/>
-            <Setter Property="Margin" Value="0,4"/>
+        </Style>
+
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="#151925"/>
+            <Setter Property="BorderBrush" Value="#212738"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="16,14"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+
+        <Style x:Key="SectionIcon" TargetType="Border">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="{StaticResource AccentGradient}"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="SectionIconPath" TargetType="Path">
+            <Setter Property="Stroke" Value="#0B1020"/>
+            <Setter Property="StrokeThickness" Value="1.7"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="Width" Value="15"/>
+            <Setter Property="Height" Value="15"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+        </Style>
+
+        <!-- Rounded input with a focus ring -->
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#0D1018"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="BorderBrush" Value="#2A3044"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="CaretBrush" Value="#38BDF8"/>
+            <Setter Property="SelectionBrush" Value="#38BDF8"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Focusable="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#3B4357"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#38BDF8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Every CheckBox renders as a toggle switch -->
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#E2E8F0"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="Margin" Value="0,5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter VerticalAlignment="Center" Margin="0,0,14,0">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                            <Border x:Name="Track"
+                                    Grid.Column="1"
+                                    Width="40" Height="22"
+                                    CornerRadius="11"
+                                    Background="#232838"
+                                    BorderBrush="#3B4357"
+                                    BorderThickness="1"
+                                    VerticalAlignment="Center">
+                                <Ellipse x:Name="Knob"
+                                         Width="14" Height="14"
+                                         Fill="#94A3B8"
+                                         HorizontalAlignment="Left"
+                                         Margin="3,0,0,0">
+                                    <Ellipse.RenderTransform>
+                                        <TranslateTransform x:Name="KnobShift"/>
+                                    </Ellipse.RenderTransform>
+                                </Ellipse>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="KnobShift" Storyboard.TargetProperty="X"
+                                                             To="18" Duration="0:0:0.18">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="KnobShift" Storyboard.TargetProperty="X"
+                                                             To="0" Duration="0:0:0.18">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                                <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentGradient}"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="Transparent"/>
+                                <Setter TargetName="Knob" Property="Fill" Value="#0B1020"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Track" Property="BorderBrush" Value="#7DD3FC"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Slim scrollbar -->
+        <Style x:Key="SlimThumb" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="ThumbBg" CornerRadius="3" Background="#2E3548"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbBg" Property="Background" Value="#475569"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="MinWidth" Value="6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource SlimThumb}"/>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="MinWidth" Value="0"/>
+                    <Setter Property="Height" Value="6"/>
+                    <Setter Property="MinHeight" Value="6"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Track x:Name="PART_Track">
+                                    <Track.Thumb>
+                                        <Thumb Style="{StaticResource SlimThumb}"/>
+                                    </Track.Thumb>
+                                </Track>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="AccentButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#38BDF8"/>
-            <Setter Property="Foreground" Value="#0F172A"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="{StaticResource AccentGradient}"/>
+            <Setter Property="Foreground" Value="#0B1020"/>
+            <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Padding" Value="18,8"/>
+            <Setter Property="Padding" Value="20,9"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="14" ShadowDepth="0" Color="#38BDF8" Opacity="0.3"/>
+                            </Border.Effect>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
         <Style x:Key="SecondaryButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#2A2E3B"/>
+            <Setter Property="Background" Value="#1C2131"/>
             <Setter Property="Foreground" Value="#E2E8F0"/>
             <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Padding" Value="15,7"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="16,8"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10"
+                                BorderBrush="#2A3044" BorderThickness="1" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#262C40"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="MoodChipStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="Margin" Value="0,0,5,5"/>
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+        </Style>
     </Window.Resources>
 
-    <Grid Margin="24">
+    <Grid Margin="20,16,20,18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header with Title and Mascot -->
-        <Grid Grid.Row="0" Margin="0,0,0,16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+        <!-- Hero header: Blinky, title and mood board -->
+        <Border Grid.Row="0" CornerRadius="16" BorderThickness="1" BorderBrush="#26304A" Padding="16,14" Margin="0,0,0,14">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#1A2540" Offset="0"/>
+                    <GradientStop Color="#141826" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                <TextBlock Text="DailyInterval" FontSize="21" FontWeight="Bold" Foreground="#38BDF8"/>
-                <TextBlock Text="Dual-cadence rest intervals &amp; stretch notes" FontSize="13" Foreground="#94A3B8" Margin="0,2,0,0"/>
+                    <local:MascotControl x:Name="SettingsMascot" Grid.Column="0" Width="86" Height="86" VerticalAlignment="Center" Margin="-4,0,12,0"/>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="DailyInterval" FontFamily="Segoe UI Variable Display, Segoe UI, sans-serif" FontSize="23" FontWeight="Bold"
+                                   Foreground="{StaticResource AccentGradient}"/>
+                        <TextBlock Text="Rest your eyes. Stretch your spine. Keep Blinky happy." FontSize="12.5" Foreground="#94A3B8"
+                                   TextWrapping="Wrap" Margin="0,2,0,8"/>
+
+                        <!-- Blinky's speech bubble -->
+                        <Grid HorizontalAlignment="Left">
+                            <Grid.RenderTransform>
+                                <ScaleTransform x:Name="MascotBubbleScale" CenterY="12"/>
+                            </Grid.RenderTransform>
+                            <Path Data="M 6,0 L 0,5 L 6,10 Z" Fill="#38BDF8" Width="6" Height="10"
+                                  HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-5,0,0,0"/>
+                            <Border Background="#1A2A3D" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="10" Padding="10,3">
+                                <TextBlock x:Name="MascotBubbleText" Text="Boop me. I dare you." FontSize="12" FontWeight="SemiBold" Foreground="#BAE6FD"/>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="BLINKY'S MOODS" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Margin="0,12,0,6"/>
+                <WrapPanel>
+                    <Button Content="Happy" Tag="Happy" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Love" Tag="Love" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Starstruck" Tag="Starstruck" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Cool" Tag="Cool" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Party" Tag="Party" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Shocked" Tag="Shocked" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Nervous" Tag="Nervous" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Pleading" Tag="Pleading" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Crying" Tag="Crying" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Judging" Tag="Judging" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Angry" Tag="Angry" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Sleepy" Tag="Sleepy" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                    <Button Content="Dizzy" Tag="Dizzy" Style="{StaticResource MoodChipStyle}" Click="OnMoodChipClicked"/>
+                </WrapPanel>
             </StackPanel>
-
-            <local:MascotControl Grid.Column="1" Width="52" Height="50" VerticalAlignment="Center" Margin="0,0,4,0"/>
-        </Grid>
+        </Border>
 
         <!-- Form Scroll Area -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="0,0,8,0">
-                <!-- Eye Break Section -->
-                <TextBlock Text="EYE STRAIN BREAK (20-20-20)" FontSize="11" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,8"/>
-                <Grid Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="75"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="Eye Break Interval (mins)" FontSize="13.5" VerticalAlignment="Center"/>
-                    <TextBox x:Name="TxtIntervalMinutes" Grid.Column="1" HorizontalContentAlignment="Center"/>
-                </Grid>
-                <Grid Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="75"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="Eye Break Length (secs)" FontSize="13.5" VerticalAlignment="Center"/>
-                    <TextBox x:Name="TxtBreakSeconds" Grid.Column="1" HorizontalContentAlignment="Center"/>
-                </Grid>
-                <CheckBox x:Name="ChkStrictModeMicroBreaks" Content="Strict Mode (Hide skip button during 20s eye breaks)" Margin="0,0,0,14"/>
+            <StackPanel Margin="0,0,10,0">
 
-                <Separator Background="#2A2E3D" Margin="0,2,0,14"/>
+                <!-- Eye Break Section -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Border Style="{StaticResource SectionIcon}">
+                                <Path Style="{StaticResource SectionIconPath}"
+                                      Data="M 1,8 C 4,3 12,3 15,8 C 12,13 4,13 1,8 Z M 10.5,8 A 2.5,2.5 0 1 1 5.5,8 A 2.5,2.5 0 1 1 10.5,8 Z"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Eye break" FontSize="14.5" FontWeight="SemiBold"/>
+                                <TextBlock Text="The 20-20-20 rule: look 20ft away for 20 seconds" Style="{StaticResource CaptionText}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="80"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Every (minutes)" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TxtIntervalMinutes" Grid.Column="1" HorizontalContentAlignment="Center"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="80"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Lasts (seconds)" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TxtBreakSeconds" Grid.Column="1" HorizontalContentAlignment="Center"/>
+                        </Grid>
+                        <CheckBox x:Name="ChkStrictModeMicroBreaks" Content="Strict mode: hide the skip button on eye breaks"/>
+                    </StackPanel>
+                </Border>
 
                 <!-- Stretch / Movement Break Section -->
-                <TextBlock Text="MOVEMENT &amp; STRETCH BREAK" FontSize="11" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,8"/>
-                <CheckBox x:Name="ChkLongBreakEnabled" Content="Enable 5-min stretch break every hour" IsChecked="True" Margin="0,0,0,8"/>
-                <CheckBox x:Name="ChkLongBreakManualStart" Content="Require pressing Start to begin break" Margin="0,0,0,8" IsEnabled="{Binding ElementName=ChkLongBreakEnabled, Path=IsChecked}"/>
-                <CheckBox x:Name="ChkLongBreakRequireChecklist" Content="Keep break open until all checklist items are completed" Margin="0,0,0,8" IsEnabled="{Binding ElementName=ChkLongBreakEnabled, Path=IsChecked}"/>
-                <Grid Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="75"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="Stretch Interval (mins)" FontSize="13.5" VerticalAlignment="Center"/>
-                    <TextBox x:Name="TxtLongIntervalMinutes" Grid.Column="1" HorizontalContentAlignment="Center"/>
-                </Grid>
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="75"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="Stretch Duration (mins)" FontSize="13.5" VerticalAlignment="Center"/>
-                    <TextBox x:Name="TxtLongBreakMinutes" Grid.Column="1" HorizontalContentAlignment="Center"/>
-                </Grid>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Border Style="{StaticResource SectionIcon}">
+                                <Path Style="{StaticResource SectionIconPath}"
+                                      Data="M 9.5,2.2 A 1.7,1.7 0 1 1 6.5,2.2 A 1.7,1.7 0 1 1 9.5,2.2 Z M 2,6 L 8,7 L 14,6 M 8,7 L 8,11 M 8,11 L 5,15.5 M 8,11 L 11,15.5"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Stretch break" FontSize="14.5" FontWeight="SemiBold"/>
+                                <TextBlock Text="Get up, move around, tick off the checklist" Style="{StaticResource CaptionText}"/>
+                            </StackPanel>
+                        </StackPanel>
 
-                <!-- Checklist / Notes items -->
-                <StackPanel Margin="0,0,0,14">
-                    <TextBlock Text="Break Checklist Items (1 per line):" FontSize="13" Foreground="#CBD5E1" Margin="0,0,0,5"/>
-                    <TextBox x:Name="TxtChecklistItems" Height="80" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="12.5"/>
-                </StackPanel>
+                        <CheckBox x:Name="ChkLongBreakEnabled" Content="Enable stretch breaks" IsChecked="True"/>
+                        <CheckBox x:Name="ChkLongBreakManualStart" Content="Wait for me to press Start" IsEnabled="{Binding ElementName=ChkLongBreakEnabled, Path=IsChecked}"/>
+                        <CheckBox x:Name="ChkLongBreakRequireChecklist" Content="Stay open until the checklist is done" IsEnabled="{Binding ElementName=ChkLongBreakEnabled, Path=IsChecked}"/>
 
-                <Separator Background="#2A2E3D" Margin="0,2,0,14"/>
+                        <Grid Margin="0,8,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="80"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Every (minutes)" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TxtLongIntervalMinutes" Grid.Column="1" HorizontalContentAlignment="Center"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="80"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Lasts (minutes)" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TxtLongBreakMinutes" Grid.Column="1" HorizontalContentAlignment="Center"/>
+                        </Grid>
+
+                        <TextBlock Text="Checklist items" Style="{StaticResource RowLabel}"/>
+                        <TextBlock Text="One per line, up to 6" Style="{StaticResource CaptionText}" Margin="0,1,0,6"/>
+                        <TextBox x:Name="TxtChecklistItems"
+                                 Height="96"
+                                 Padding="8,6"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 VerticalContentAlignment="Top"
+                                 VerticalScrollBarVisibility="Auto"
+                                 FontSize="12.5"/>
+                    </StackPanel>
+                </Border>
 
                 <!-- General Preferences -->
-                <CheckBox x:Name="ChkIdleDetection" Content="Pause timer when away for 5+ minutes" IsChecked="True"/>
-                <Grid Margin="0,4,0,4">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <CheckBox x:Name="ChkSoundEnabled" Grid.Column="0" Content="Play soothing harmonic chimes" IsChecked="True"/>
-                    <Button Grid.Column="1" Content="Preview Chime" Style="{StaticResource SecondaryButtonStyle}" Click="OnPreviewChimeClicked" FontSize="11.5" Padding="9,4"/>
-                </Grid>
-                <CheckBox x:Name="ChkStartWithWindows" Content="Launch automatically on Windows startup"/>
+                <Border Style="{StaticResource Card}" Margin="0">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Border Style="{StaticResource SectionIcon}">
+                                <Path Style="{StaticResource SectionIconPath}"
+                                      Data="M 2,4 H 14 M 2,12 H 14 M 5,1.5 V 6.5 M 11,9.5 V 14.5"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="General" FontSize="14.5" FontWeight="SemiBold"/>
+                                <TextBlock Text="Sound, idle detection and startup" Style="{StaticResource CaptionText}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <CheckBox x:Name="ChkIdleDetection" Content="Pause when I'm away for 5+ minutes" IsChecked="True"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Preview" Style="{StaticResource SecondaryButtonStyle}" Click="OnPreviewChimeClicked"
+                                    FontSize="11.5" Padding="10,3" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="ChkSoundEnabled" Grid.Column="1" Content="Play soothing chimes" IsChecked="True"/>
+                        </Grid>
+                        <CheckBox x:Name="ChkStartWithWindows" Content="Launch when Windows starts"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 
         <!-- Actions -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
             <Button Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" Click="OnCancelClicked" Margin="0,0,10,0"/>
-            <Button Content="Save Changes" Style="{StaticResource AccentButtonStyle}" Click="OnSaveClicked"/>
+            <Button Content="Save changes" Style="{StaticResource AccentButtonStyle}" Click="OnSaveClicked"/>
         </StackPanel>
     </Grid>
 </Window>

@@ -98,6 +98,144 @@ public class MascotTests
     }
 
     [Fact]
+    public void MascotControl_StartsNeutral()
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            Assert.Equal(MascotMood.Neutral, mascot.Mood);
+        });
+    }
+
+    [Fact]
+    public void MascotControl_HoldMood_AppliesEveryMood()
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            foreach (MascotMood mood in Enum.GetValues(typeof(MascotMood)))
+            {
+                mascot.HoldMood(mood);
+                Assert.Equal(mood, mascot.Mood);
+            }
+        });
+    }
+
+    [Fact]
+    public void MascotControl_ReleaseMood_ReturnsToNeutral()
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            mascot.HoldMood(MascotMood.Judging);
+            mascot.ReleaseMood();
+            Assert.Equal(MascotMood.Neutral, mascot.Mood);
+        });
+    }
+
+    [Theory]
+    [InlineData(0.1, MascotMood.Nervous)]
+    [InlineData(0.49, MascotMood.Nervous)]
+    [InlineData(0.5, MascotMood.Pleading)]
+    [InlineData(0.95, MascotMood.Pleading)]
+    public void MascotControl_ReactToSkipHold_EscalatesWithProgress(double progress, MascotMood expected)
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            mascot.ReactToSkipHold(progress);
+            Assert.Equal(expected, mascot.Mood);
+
+            mascot.ReactToSkipHold(0.0);
+            Assert.Equal(MascotMood.Neutral, mascot.Mood);
+        });
+    }
+
+    [Fact]
+    public void MascotControl_Disappoint_Cries()
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            mascot.Disappoint("Eye strain +1");
+            Assert.Equal(MascotMood.Crying, mascot.Mood);
+        });
+    }
+
+    [Fact]
+    public void MascotControl_FallAsleep_RaisesReactionAndSleeps()
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            string? captured = null;
+            mascot.ReactionOccurred += msg => captured = msg;
+
+            mascot.FallAsleep("Fine. Blinky naps too.");
+            Assert.Equal("Fine. Blinky naps too.", captured);
+            Assert.Equal(MascotMood.Sleepy, mascot.Mood);
+        });
+    }
+
+    [Fact]
+    public void MascotControl_PlayMood_RaisesCaption()
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            string? captured = null;
+            mascot.ReactionOccurred += msg => captured = msg;
+
+            mascot.PlayMood(MascotMood.Cool, "Deal with it.");
+            Assert.Equal("Deal with it.", captured);
+            Assert.Equal(MascotMood.Cool, mascot.Mood);
+        });
+    }
+
+    [Fact]
+    public void MascotControl_PokeSpam_GetsAngryThenDizzy()
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            for (int i = 0; i < 5; i++) mascot.Poke();
+            Assert.Equal(MascotMood.Angry, mascot.Mood);
+
+            for (int i = 0; i < 3; i++) mascot.Poke();
+            Assert.Equal(MascotMood.Dizzy, mascot.Mood);
+        });
+    }
+
+    [Fact]
+    public void MascotControl_SinglePoke_IsFriendly()
+    {
+        RunOnSta(() =>
+        {
+            var mascot = new MascotControl();
+            string? captured = null;
+            mascot.ReactionOccurred += msg => captured = msg;
+
+            mascot.Poke();
+            Assert.NotNull(captured);
+            Assert.DoesNotContain(mascot.Mood, new[] { MascotMood.Angry, MascotMood.Dizzy, MascotMood.Crying });
+        });
+    }
+
+    [Fact]
+    public void SettingsWindow_InstantiatesWithMascot()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new AppSettings();
+            var manager = new IntervalManager(settings);
+            var window = new SettingsWindow(settings, manager);
+
+            Assert.IsType<MascotControl>(window.FindName("SettingsMascot"));
+            window.Close();
+        });
+    }
+
+    [Fact]
     public void PillOverlayWindow_InstantiatesMicroBreakWithMascot()
     {
         RunOnSta(() =>
