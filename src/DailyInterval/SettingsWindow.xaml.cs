@@ -114,7 +114,7 @@ public partial class SettingsWindow : Window
 
     private void OnPreviewChimeClicked(object sender, RoutedEventArgs e)
     {
-        SoundService.PlayBreakStart();
+        SoundService.PlayBreakEnd();
     }
 
     private void OnSaveClicked(object sender, RoutedEventArgs e)

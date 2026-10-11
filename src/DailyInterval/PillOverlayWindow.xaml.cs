@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using WpfColor = System.Windows.Media.Color;
 using WpfPoint = System.Windows.Point;
@@ -290,6 +291,11 @@ public partial class PillOverlayWindow : Window
         double fraction = (double)_remainingSeconds / _totalSeconds;
         UpdateProgressArc(Math.Max(0.0, fraction));
 
+        if (_remainingSeconds > 0 && _settings.SoundEnabled)
+        {
+            SoundService.PlayTick();
+        }
+
         if (_remainingSeconds <= 0)
         {
             if (_breakType == BreakType.LongMovementBreak &&
@@ -307,21 +313,20 @@ public partial class PillOverlayWindow : Window
             _countdownTimer.Stop();
             _remainingSeconds = 0;
             UpdateCountdownLabel();
-            UpdateProgressArc(0.0);
 
-            // Celebrate completion!
+            // Celebrate completion with premium emerald green theme!
+            ApplyCompletionGreenTheme();
+
             if (_breakType == BreakType.MicroEyeBreak)
             {
                 RunTitle.Text = "Eyes refreshed!";
                 RunSubtitle.Text = "Great job!";
-                RunSubtitle.Foreground = SuccessGreen;
                 Mascot.CelebrateLookingDone();
             }
             else
             {
                 RunTitle.Text = "All done!";
                 RunSubtitle.Text = "Great work!";
-                RunSubtitle.Foreground = SuccessGreen;
                 Mascot.CelebrateAllDone();
             }
 
@@ -331,7 +336,7 @@ public partial class PillOverlayWindow : Window
             }
 
             // Allow the user to enjoy the mascot victory animation before sailing away
-            await Task.Delay(2300);
+            await Task.Delay(2600);
             if (!_isClosing)
             {
                 SailAway(completedNaturally: true);
@@ -417,10 +422,14 @@ public partial class PillOverlayWindow : Window
 
                 if (_remainingSeconds <= 0 && !_isWaitingToStart && !_isClosing)
                 {
+                    ApplyCompletionGreenTheme();
                     RunTitle.Text = "All done!";
                     RunSubtitle.Text = "Great work!";
-                    RunSubtitle.Foreground = SuccessGreen;
-                    await Task.Delay(2200);
+                    if (_settings.SoundEnabled)
+                    {
+                        SoundService.PlayBreakEnd();
+                    }
+                    await Task.Delay(2600);
                     if (!_isClosing && AreAllChecklistItemsCompleted())
                     {
                         SailAway(completedNaturally: true);
@@ -866,5 +875,58 @@ public partial class PillOverlayWindow : Window
         }
         geom.Freeze();
         ProgressArc.Data = geom;
+    }
+
+    private void ApplyCompletionGreenTheme()
+    {
+        // 1. Premium Emerald Glass Background
+        var greenBg = new LinearGradientBrush(
+            WpfColor.FromArgb(0xFA, 0x06, 0x24, 0x18), // Deep obsidian emerald
+            WpfColor.FromArgb(0xF8, 0x03, 0x14, 0x0D), // Dark forest glass
+            new WpfPoint(0, 0),
+            new WpfPoint(0, 1)
+        );
+        greenBg.Freeze();
+        PillCardBorder.Background = greenBg;
+
+        // 2. Glowing Emerald Border
+        var greenBorder = new LinearGradientBrush(
+            new GradientStopCollection
+            {
+                new GradientStop(WpfColor.FromArgb(0xEE, 0x34, 0xD3, 0x99), 0.0), // Bright mint highlight
+                new GradientStop(WpfColor.FromArgb(0x99, 0x10, 0xB9, 0x81), 0.35), // Emerald
+                new GradientStop(WpfColor.FromArgb(0x44, 0x05, 0x96, 0x69), 1.0)   // Deep emerald
+            },
+            new WpfPoint(0, 0),
+            new WpfPoint(0.8, 1)
+        );
+        greenBorder.Freeze();
+        PillCardBorder.BorderBrush = greenBorder;
+
+        // 3. Ambient Emerald Bloom Drop Shadow
+        PillCardBorder.Effect = new DropShadowEffect
+        {
+            BlurRadius = 46,
+            ShadowDepth = 6,
+            Direction = 270,
+            Color = WpfColor.FromRgb(0x10, 0xB9, 0x81),
+            Opacity = 0.55
+        };
+
+        // 4. Background Radial Glow aura behind Blinky
+        GlowStop.Color = WpfColor.FromArgb(0x55, 0x34, 0xD3, 0x99);
+
+        // 5. Success Checkmark in Countdown Circle
+        CountdownLabel.Text = "✓";
+        CountdownLabel.FontSize = 19;
+        CountdownLabel.Foreground = SuccessGreen;
+
+        // 6. Complete Emerald Ring
+        ProgressArc.Stroke = SuccessGreen;
+        UpdateProgressArc(1.0);
+
+        // 7. High-legibility text colors
+        RunTitle.Foreground = Frozen(WpfColor.FromRgb(0xF0, 0xFD, 0xF4));
+        RunSubtitle.Foreground = SuccessGreen;
     }
 }
