@@ -134,4 +134,58 @@ public class IntervalManagerTests
         Assert.Equal(TimeSpan.FromMinutes(5), manager.MicroTimeRemaining);
         Assert.True(breakEndedFired);
     }
+
+    [Fact]
+    public void IntervalManager_StartStudySession_ResetsIntervalsToFullAndSetsWorkingState()
+    {
+        var settings = new AppSettings { IntervalMinutes = 25, LongIntervalMinutes = 50 };
+        var manager = new IntervalManager(settings);
+
+        // Simulate some elapsed time by triggering a break and snoozing to 2 minutes
+        manager.TriggerBreakNow(BreakType.MicroEyeBreak);
+        manager.SnoozeBreak(BreakType.MicroEyeBreak, TimeSpan.FromMinutes(2));
+        Assert.Equal(TimeSpan.FromMinutes(2), manager.MicroTimeRemaining);
+
+        manager.StartStudySession();
+
+        Assert.Equal(IntervalState.Working, manager.State);
+        Assert.Equal(TimeSpan.FromMinutes(25), manager.MicroTimeRemaining);
+        Assert.Equal(TimeSpan.FromMinutes(50), manager.LongTimeRemaining);
+    }
+
+    [Fact]
+    public void IntervalManager_StartStudySession_WhenPaused_ResumesWorkingAndClearsPause()
+    {
+        var settings = new AppSettings { IntervalMinutes = 20, LongIntervalMinutes = 45 };
+        var manager = new IntervalManager(settings);
+        manager.Pause(TimeSpan.FromHours(1));
+        Assert.Equal(IntervalState.Paused, manager.State);
+        Assert.NotNull(manager.PauseUntil);
+
+        manager.StartStudySession();
+
+        Assert.Equal(IntervalState.Working, manager.State);
+        Assert.Null(manager.PauseUntil);
+        Assert.Equal(TimeSpan.FromMinutes(20), manager.MicroTimeRemaining);
+        Assert.Equal(TimeSpan.FromMinutes(45), manager.LongTimeRemaining);
+    }
+
+    [Fact]
+    public void IntervalManager_StartStudySession_WhenOnBreak_EndsBreakAndResetsIntervals()
+    {
+        var settings = new AppSettings { IntervalMinutes = 15, LongIntervalMinutes = 45 };
+        var manager = new IntervalManager(settings);
+        bool breakEndedFired = false;
+        manager.BreakEnded += () => breakEndedFired = true;
+
+        manager.TriggerBreakNow(BreakType.MicroEyeBreak);
+        Assert.Equal(IntervalState.OnBreak, manager.State);
+
+        manager.StartStudySession();
+
+        Assert.True(breakEndedFired);
+        Assert.Equal(IntervalState.Working, manager.State);
+        Assert.Equal(TimeSpan.FromMinutes(15), manager.MicroTimeRemaining);
+        Assert.Equal(TimeSpan.FromMinutes(45), manager.LongTimeRemaining);
+    }
 }

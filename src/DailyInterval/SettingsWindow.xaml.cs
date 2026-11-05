@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -85,6 +86,48 @@ public partial class SettingsWindow : Window
         MascotBubbleScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
     }
 
+    private void OnToggleMoodStudioClicked(object sender, RoutedEventArgs e)
+    {
+        if (MoodStudioPanel.Visibility == Visibility.Visible)
+        {
+            MoodStudioPanel.Visibility = Visibility.Collapsed;
+            TxtMoodChevron.Text = "▾";
+        }
+        else
+        {
+            MoodStudioPanel.Visibility = Visibility.Visible;
+            TxtMoodChevron.Text = "▴";
+            var fadeIn = new DoubleAnimation
+            {
+                From = 0.0,
+                To = 1.0,
+                Duration = TimeSpan.FromMilliseconds(200)
+            };
+            MoodStudioPanel.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+        }
+    }
+
+    private async void OnStartStudySessionClicked(object sender, RoutedEventArgs e)
+    {
+        if (!SaveValuesIfValid())
+        {
+            return;
+        }
+
+        _intervalManager.StartStudySession();
+
+        if (_settings.SoundEnabled)
+        {
+            SoundService.PlayBreakEnd();
+        }
+
+        SettingsMascot.PlayMood(MascotMood.Starstruck, "Study session started! Timers reset. Let's focus! 🎯");
+
+        BtnStartStudySession.Content = "✓ Started!";
+        await Task.Delay(1800);
+        BtnStartStudySession.Content = "▶ Start study session";
+    }
+
     private void OnMoodChipClicked(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string tag } && Enum.TryParse(tag, out MascotMood mood))
@@ -117,7 +160,7 @@ public partial class SettingsWindow : Window
         SoundService.PlayBreakEnd();
     }
 
-    private void OnSaveClicked(object sender, RoutedEventArgs e)
+    private bool SaveValuesIfValid()
     {
         // Validate Micro Break
         if (int.TryParse(TxtIntervalMinutes.Text, out int interval) && interval >= 1 && interval <= 180)
@@ -127,7 +170,7 @@ public partial class SettingsWindow : Window
         else
         {
             WpfMessageBox.Show("Please enter an eye break interval between 1 and 180 minutes.", "DailyInterval", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            return false;
         }
 
         if (int.TryParse(TxtBreakSeconds.Text, out int breakSec) && breakSec >= 5 && breakSec <= 300)
@@ -137,7 +180,7 @@ public partial class SettingsWindow : Window
         else
         {
             WpfMessageBox.Show("Please enter an eye break length between 5 and 300 seconds.", "DailyInterval", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            return false;
         }
 
         _settings.StrictModeMicroBreaks = ChkStrictModeMicroBreaks.IsChecked == true;
@@ -154,7 +197,7 @@ public partial class SettingsWindow : Window
         else
         {
             WpfMessageBox.Show("Please enter a stretch interval between 10 and 360 minutes.", "DailyInterval", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            return false;
         }
 
         if (int.TryParse(TxtLongBreakMinutes.Text, out int longBreakMins) && longBreakMins >= 1 && longBreakMins <= 30)
@@ -164,7 +207,7 @@ public partial class SettingsWindow : Window
         else
         {
             WpfMessageBox.Show("Please enter a stretch duration between 1 and 30 minutes.", "DailyInterval", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            return false;
         }
 
         // Checklist items
@@ -185,8 +228,17 @@ public partial class SettingsWindow : Window
         _settings.StartWithWindows = ChkStartWithWindows.IsChecked == true;
 
         _settings.Save();
-        _intervalManager.ResetIntervals();
+        return true;
+    }
 
+    private void OnSaveClicked(object sender, RoutedEventArgs e)
+    {
+        if (!SaveValuesIfValid())
+        {
+            return;
+        }
+
+        _intervalManager.ResetIntervals();
         Close();
     }
 

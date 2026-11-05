@@ -135,6 +135,28 @@ public class IntervalManager
         }
     }
 
+    public void StartStudySession()
+    {
+        if (State == IntervalState.OnBreak)
+        {
+            BreakEnded?.Invoke();
+        }
+
+        PauseUntil = null;
+        MicroTimeRemaining = TimeSpan.FromMinutes(_settings.IntervalMinutes);
+        LongTimeRemaining = TimeSpan.FromMinutes(_settings.LongIntervalMinutes);
+        SetState(IntervalState.Working);
+
+        if (_settings.LongBreakEnabled && LongTimeRemaining < MicroTimeRemaining)
+        {
+            Tick?.Invoke(LongTimeRemaining, BreakType.LongMovementBreak);
+        }
+        else
+        {
+            Tick?.Invoke(MicroTimeRemaining, BreakType.MicroEyeBreak);
+        }
+    }
+
     private void SetState(IntervalState newState)
     {
         if (State != newState)

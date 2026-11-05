@@ -35,6 +35,8 @@ public class TrayIconManager : IDisposable
         var contextMenu = new ContextMenuStrip();
         contextMenu.Items.Add(_statusMenuItem);
         contextMenu.Items.Add(new ToolStripSeparator());
+        contextMenu.Items.Add(new ToolStripMenuItem("Start Study Session", CreateStudyIcon(), (s, e) => StartStudySession()));
+        contextMenu.Items.Add(new ToolStripSeparator());
         contextMenu.Items.Add(new ToolStripMenuItem("Take Eye Break (20s)", CreateEyeIcon(), (s, e) => _intervalManager.TriggerBreakNow(BreakType.MicroEyeBreak)));
         contextMenu.Items.Add(new ToolStripMenuItem("Take Stretch Break (5m)", CreateStretchIcon(), (s, e) => _intervalManager.TriggerBreakNow(BreakType.LongMovementBreak)));
         contextMenu.Items.Add(_snoozeMenuItem);
@@ -104,6 +106,19 @@ public class TrayIconManager : IDisposable
         }
     }
 
+    private void StartStudySession()
+    {
+        _intervalManager.StartStudySession();
+        try
+        {
+            _notifyIcon.ShowBalloonTip(1500, "DailyInterval", "Study session started! Timers reset.", ToolTipIcon.Info);
+        }
+        catch
+        {
+            // Silently ignore if OS notifications are disabled
+        }
+    }
+
     private static Bitmap CreateMenuIcon(Action<Graphics> draw)
     {
         var bmp = new Bitmap(16, 16);
@@ -114,6 +129,21 @@ public class TrayIconManager : IDisposable
         draw(g);
         return bmp;
     }
+
+    private static Bitmap CreateStudyIcon() => CreateMenuIcon(g =>
+    {
+        using var pen = new Pen(Color.FromArgb(56, 189, 248), 1.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        // Open book icon
+        g.DrawLine(pen, 2, 4, 7, 6);
+        g.DrawLine(pen, 7, 6, 7, 12);
+        g.DrawLine(pen, 7, 12, 2, 10);
+        g.DrawLine(pen, 2, 10, 2, 4);
+
+        g.DrawLine(pen, 8, 6, 13, 4);
+        g.DrawLine(pen, 13, 4, 13, 10);
+        g.DrawLine(pen, 13, 10, 8, 12);
+        g.DrawLine(pen, 8, 12, 8, 6);
+    });
 
     private static Bitmap CreateEyeIcon() => CreateMenuIcon(g =>
     {
