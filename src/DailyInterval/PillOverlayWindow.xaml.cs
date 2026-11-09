@@ -291,11 +291,6 @@ public partial class PillOverlayWindow : Window
         double fraction = (double)_remainingSeconds / _totalSeconds;
         UpdateProgressArc(Math.Max(0.0, fraction));
 
-        if (_remainingSeconds > 0 && _settings.SoundEnabled)
-        {
-            SoundService.PlayTick();
-        }
-
         if (_remainingSeconds <= 0)
         {
             if (_breakType == BreakType.LongMovementBreak &&
@@ -443,7 +438,7 @@ public partial class PillOverlayWindow : Window
             }
             else
             {
-                BtnSkip.ToolTip = "Hold 2s to skip break";
+                BtnSkip.ToolTip = "Skip break";
                 if (_remainingSeconds <= 0)
                 {
                     ShowWaitingForChecklistUI();
@@ -581,14 +576,7 @@ public partial class PillOverlayWindow : Window
     {
         if (_isClosing) return;
         bool completed = _breakType == BreakType.LongMovementBreak && AreAllChecklistItemsCompleted();
-        if (completed)
-        {
-            SailAway(completedNaturally: true);
-        }
-        else
-        {
-            TriggerGuiltSkip();
-        }
+        SailAway(completedNaturally: completed);
     }
 
     private void OnStartBreakClicked(object sender, RoutedEventArgs e)
@@ -643,16 +631,14 @@ public partial class PillOverlayWindow : Window
         _isClosing = true;
         _countdownTimer.Stop();
 
-        ApplyGuiltVisuals();
-
-        string guiltMsg = GetGuiltSnoozeMessage(duration);
-        Mascot.FallAsleep(guiltMsg);
-
-        RunTitle.Text = $"Snoozed {(int)duration.TotalMinutes}m";
-        RunSubtitle.Text = guiltMsg;
+        int mins = (int)duration.TotalMinutes;
+        RunTitle.Text = $"Snoozed {mins}m";
+        RunSubtitle.Text = $"Resuming in {mins}m";
         RunSubtitle.Foreground = new SolidColorBrush(WpfColor.FromRgb(0xF5, 0x9E, 0x0B));
 
-        await Task.Delay(1800);
+        Mascot.PlayMood(MascotMood.Neutral, $"Snoozed {mins}m");
+
+        await Task.Delay(350);
         ExecuteSailAwaySnooze(duration);
     }
 

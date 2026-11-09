@@ -381,10 +381,8 @@
 
                             <Button x:Name="BtnSkip"
                                     Style="{StaticResource GhostSkipButtonStyle}"
-                                    ToolTip="Hold 2s to skip break"
-                                    PreviewMouseLeftButtonDown="OnSkipPreviewMouseDown"
-                                    PreviewMouseLeftButtonUp="OnSkipPreviewMouseUp"
-                                    MouseLeave="OnSkipMouseLeave"
+                                    ToolTip="Skip break"
+                                    Click="OnSkipClicked"
                                     Width="26" Height="26"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center">

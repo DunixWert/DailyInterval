@@ -23,10 +23,15 @@ A sleek, lightweight ecosystem designed to eliminate digital eye strain and phys
 dotnet run --project src/DailyInterval
 ```
 
-### Build Desktop Release
+### Build Desktop Standalone Release (Single-File EXE)
 ```bash
-dotnet publish src/DailyInterval -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
+dotnet publish src/DailyInterval -c Release -o publish
 ```
+Or execute the automated build script:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-standalone.ps1
+```
+The output `publish/DailyInterval.exe` is completely self-contained with the .NET runtime bundled, requiring no external runtime dependencies on any Windows x64 machine.
 
 ### Desktop Tests
 ```bash

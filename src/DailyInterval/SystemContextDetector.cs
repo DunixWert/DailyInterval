@@ -52,8 +52,8 @@ public static class SystemContextDetector
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
 
-    public const int HeavyProcessThreshold = 140;
-    public const int HeavyMemoryThresholdPercent = 80;
+    public const int HeavyProcessThreshold = 450;
+    public const int HeavyMemoryThresholdPercent = 90;
     private const int RefreshIntervalSeconds = 25;
 
     private static volatile SystemContextSnapshot _cachedSnapshot = CreateDefaultSnapshot();

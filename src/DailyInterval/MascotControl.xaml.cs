@@ -79,13 +79,13 @@ public partial class MascotControl : WpfUserControl
         (MascotMood.Happy, "Hoo-ray!"),
         (MascotMood.Love, "Hehe, that tickles!"),
         (MascotMood.Shocked, "Boop?!"),
-        (MascotMood.Starstruck, "You noticed me!"),
+        (MascotMood.Starstruck, "Rest those eyes! 🌿"),
         (MascotMood.Love, "*happy owl noises*"),
         (MascotMood.Happy, "Hoo hoo!"),
-        (MascotMood.Caffeinated, "BZZZT! ☕"),
+        (MascotMood.Zen, "Deep breath in..."),
         (MascotMood.Smug, "Posture check!"),
-        (MascotMood.Gamer, "GG!"),
-        (MascotMood.Detective, "Aha! A clue!"),
+        (MascotMood.Cool, "Looking sharp!"),
+        (MascotMood.Happy, "Look 20 feet away!"),
         (MascotMood.Zen, "Om... inner peace.")
     };
 
@@ -102,23 +102,23 @@ public partial class MascotControl : WpfUserControl
         "Too many pokes...",
         "I see stars...",
         "Who spun the room?",
-        "Blinky.exe stopped working"
+        "Need a quick rest..."
     };
 
     private static readonly string[] BloodshotPhrases =
     {
-        "Bro, go to sleep...",
-        "My retinas are burning...",
-        "Way past bedtime!",
-        "Just 5 more min? No."
+        "Late night session? Rest your eyes.",
+        "Look into the distance a moment.",
+        "Blink gently and soften your gaze.",
+        "Give your eyes a peaceful break."
     };
 
     private static readonly string[] OverworkedPhrases =
     {
-        "CPU is melting!",
-        "So many apps open!",
-        "Turbo mode engaged!",
-        "We're locked in!"
+        "Busy day! Take a deep breath.",
+        "Roll those shoulders back.",
+        "Rest your eyes and reset.",
+        "Deep breath in, deep breath out."
     };
 
     private static readonly string[] RelievedPhrases =
@@ -859,19 +859,6 @@ public partial class MascotControl : WpfUserControl
     {
         _fidgetTimer.Interval = TimeSpan.FromMilliseconds(_random.Next(5000, 11000));
         if (_isReacting || _mood != MascotMood.Neutral || _isHoldingMood) return;
-
-        var context = SystemContextDetector.GetSnapshot();
-        if (context.IsLateNight && _random.Next(3) == 0)
-        {
-            _ = PlayReactionAsync(MascotMood.Bloodshot, Pick(BloodshotPhrases), 1400, Motion.Slump);
-            return;
-        }
-
-        if (context.IsHeavyWorkload && _random.Next(3) == 0)
-        {
-            _ = PlayReactionAsync(MascotMood.Overworked, Pick(OverworkedPhrases), 1300, Motion.Shake);
-            return;
-        }
 
         switch (_random.Next(5))
         {
