@@ -11,6 +11,7 @@ public class TrayIconManager : IDisposable
     private readonly IntervalManager _intervalManager;
     private readonly AppSettings _settings;
     private readonly ToolStripMenuItem _statusMenuItem;
+    private readonly ToolStripMenuItem _stretchStatusMenuItem;
     private readonly ToolStripMenuItem _resumeMenuItem;
     private readonly ToolStripMenuItem _pauseSubMenu;
     private readonly ToolStripMenuItem _snoozeMenuItem;
@@ -23,6 +24,7 @@ public class TrayIconManager : IDisposable
         _settings = settings;
 
         _statusMenuItem = new ToolStripMenuItem("DailyInterval - Ready") { Enabled = false };
+        _stretchStatusMenuItem = new ToolStripMenuItem("") { Enabled = false, Visible = false };
         _resumeMenuItem = new ToolStripMenuItem("Resume", CreateResumeIcon(), (s, e) => _intervalManager.Resume()) { Visible = false };
         _snoozeMenuItem = new ToolStripMenuItem("Snooze Stretch Break (10m)", CreateClockIcon(), (s, e) => _intervalManager.SnoozeBreak(BreakType.LongMovementBreak, TimeSpan.FromMinutes(10))) { Visible = false };
 
@@ -34,6 +36,7 @@ public class TrayIconManager : IDisposable
 
         var contextMenu = new ContextMenuStrip();
         contextMenu.Items.Add(_statusMenuItem);
+        contextMenu.Items.Add(_stretchStatusMenuItem);
         contextMenu.Items.Add(new ToolStripSeparator());
         contextMenu.Items.Add(new ToolStripMenuItem("Start Study Session", CreateStudyIcon(), (s, e) => StartStudySession()));
         contextMenu.Items.Add(new ToolStripSeparator());
@@ -74,6 +77,21 @@ public class TrayIconManager : IDisposable
         {
             _notifyIcon.Text = tip;
         }
+
+        // Show stretch break countdown only when eye break is next
+        if (_settings.LongBreakEnabled && nextBreak == BreakType.MicroEyeBreak)
+        {
+            var stretchRemaining = _intervalManager.LongTimeRemaining;
+            string stretchFormatted = stretchRemaining.TotalMinutes >= 1
+                ? $"{(int)Math.Ceiling(stretchRemaining.TotalMinutes)}m"
+                : $"{stretchRemaining.Seconds}s";
+            _stretchStatusMenuItem.Text = $"Next stretch break in {stretchFormatted}";
+            _stretchStatusMenuItem.Visible = true;
+        }
+        else
+        {
+            _stretchStatusMenuItem.Visible = false;
+        }
     }
 
     private void OnStateChanged(IntervalState state)
@@ -91,6 +109,7 @@ public class TrayIconManager : IDisposable
                 _resumeMenuItem.Visible = true;
                 _pauseSubMenu.Visible = false;
                 _snoozeMenuItem.Visible = false;
+                _stretchStatusMenuItem.Visible = false;
                 string pauseText = _intervalManager.PauseUntil.HasValue
                     ? $"Paused ({_intervalManager.PauseUntil.Value:HH:mm})"
                     : "Paused";
@@ -99,6 +118,7 @@ public class TrayIconManager : IDisposable
                 break;
             case IntervalState.OnBreak:
                 _snoozeMenuItem.Visible = _intervalManager.ActiveBreakType == BreakType.LongMovementBreak;
+                _stretchStatusMenuItem.Visible = false;
                 string breakName = _intervalManager.ActiveBreakType == BreakType.LongMovementBreak ? "Stretch Break (5m)" : "Eye Break (20s)";
                 _statusMenuItem.Text = $"On {breakName}";
                 _notifyIcon.Text = $"DailyInterval - {breakName}";
